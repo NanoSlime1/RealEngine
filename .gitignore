@@ -1,0 +1,18 @@
+bin/
+obj/
+/packages/
+riderModule.iml
+/_ReSharper.Caches/
+
+# CMake build directories
+cmake-build-*/
+.idea/
+
+# Binary & Cache files
+*.rmodel
+*.mesh
+*.exe
+*.pdb
+*.ilk
+*.lib
+*.exp

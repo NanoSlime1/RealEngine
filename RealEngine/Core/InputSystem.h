@@ -1,0 +1,39 @@
+﻿#pragma once
+
+#include <GLFW/glfw3.h>
+#include <unordered_map>
+
+class InputSystem
+{
+public:
+    static void Initialize(GLFWwindow* window);
+    static void Update();
+
+    // Keyboard queries
+    static bool IsKeyPressed(int keyCode);
+    static bool IsKeyReleased(int keyCode);
+
+    // Mouse queries
+    static float GetMouseX() { return s_MouseX; }
+    static float GetMouseY() { return s_MouseY; }
+    static float GetMouseOffsetX() { return s_MouseOffsetX; }
+    static float GetMouseOffsetY() { return s_MouseOffsetY; }
+    static float GetScrollOffset() { return s_ScrollOffset; }
+
+private:
+    // GLFW Callbacks
+    static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
+    static void MousePositionCallback(GLFWwindow* window, double xpos, double ypos);
+    static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
+
+private:
+    static inline GLFWwindow* s_Window = nullptr;
+    
+    static inline float s_MouseX = 0.0f;
+    static inline float s_MouseY = 0.0f;
+    static inline float s_MouseOffsetX = 0.0f;
+    static inline float s_MouseOffsetY = 0.0f;
+    static inline float s_ScrollOffset = 0.0f;
+    
+    static inline bool s_FirstMouseInput = true;
+};
