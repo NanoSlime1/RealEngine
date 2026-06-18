@@ -6,11 +6,8 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-Engine::Engine(const std::string& windowTitle, int width, int height)
-    : m_WindowTitle(windowTitle),
-      m_Width(width),
-      m_Height(height),
-      m_Window(nullptr),
+Engine::Engine(const WindowSettings& windowSettings)
+    : m_WindowSettings(windowSettings),
       m_IsRunning(false),
       m_LastFrameTime(0.0f)
 {
@@ -18,41 +15,27 @@ Engine::Engine(const std::string& windowTitle, int width, int height)
 
 Engine::~Engine()
 {
-    glfwTerminate();
+    Shutdown();
+}
+
+void Engine::Shutdown()
+{
+    m_CubeObject.reset();
+    m_Camera.reset();
+    
+    m_Window.Destroy();
 }
 
 bool Engine::Initialize()
 {
-    if (!glfwInit())
+    if (!m_Window.Create(m_WindowSettings))
     {
-        std::cout << "Failed to initialize GLFW" << std::endl;
-        return false;
-    }
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-    m_Window = glfwCreateWindow(m_Width, m_Height, m_WindowTitle.c_str(), nullptr, nullptr);
-    if (!m_Window)
-    {
-        std::cout << "Failed to create GLFW window" << std::endl;
-        glfwTerminate();
-        return false;
-    }
-
-    glfwMakeContextCurrent(m_Window);
-    glfwSetFramebufferSizeCallback(m_Window, FramebufferSizeCallback);
-
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
-    {
-        std::cout << "Failed to initialize GLAD" << std::endl;
         return false;
     }
 
     glEnable(GL_DEPTH_TEST);
 
-    InputSystem::Initialize(m_Window);
+    InputSystem::Initialize(m_Window.GetNative());
 
     m_Camera = std::make_unique<Camera>(glm::vec3(0.0f, 0.0f, 5.0f));
     
@@ -79,7 +62,7 @@ bool Engine::Initialize()
 
 void Engine::Run()
 {
-    while (m_IsRunning && !glfwWindowShouldClose(m_Window))
+    while (m_IsRunning && !m_Window.ShouldClose())
     {
         float currentFrameTime = static_cast<float>(glfwGetTime());
         float deltaTime = currentFrameTime - m_LastFrameTime;
@@ -89,14 +72,14 @@ void Engine::Run()
         Update(deltaTime);
         Render();
 
-        glfwSwapBuffers(m_Window);
+        m_Window.SwapBuffers();
     }
 }
 
 void Engine::ProcessInput()
 {
     InputSystem::Update();
-    glfwPollEvents();
+    Window::PollEvents();
 }
 
 void Engine::Update(float deltaTime)
@@ -118,13 +101,8 @@ void Engine::Render()
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     glm::mat4 view = m_Camera->GetViewMatrix();
-    glm::mat4 projection = m_Camera->GetProjectionMatrix(static_cast<float>(m_Width) / static_cast<float>(m_Height));
-
+    glm::mat4 projection = m_Camera->GetProjectionMatrix(m_Window.GetAspectRatio());
+    
     // GameObject binds material, sets MVP and draws mesh
     m_CubeObject->Draw(view, projection);
-}
-
-void Engine::FramebufferSizeCallback(GLFWwindow* window, int width, int height)
-{
-    glViewport(0, 0, width, height);
 }

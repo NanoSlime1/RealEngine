@@ -6,6 +6,7 @@
 #include <GLFW/glfw3.h>
 
 #include "Core/Camera.h"
+#include "Core/Window.h"
 #include "Scene/GameObject.h"
 #include "Renderer/Core/Texture.h"
 #include "Renderer/Shaders/Shader.h"
@@ -13,7 +14,7 @@
 class Engine
 {
 public:
-    Engine(const std::string& windowTitle = "Real Engine 3D", int width = 1280, int height = 720);
+    explicit Engine(const WindowSettings& windowSettings = {});
     ~Engine();
 
     Engine(const Engine&) = delete;
@@ -26,15 +27,12 @@ private:
     void ProcessInput();
     void Update(float deltaTime);
     void Render();
-
-    static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
+    
+    void Shutdown();
 
 private:
-    std::string m_WindowTitle;
-    int m_Width;
-    int m_Height;
-
-    GLFWwindow* m_Window;
+    WindowSettings m_WindowSettings;
+    Window m_Window;
     bool m_IsRunning;
 
     float m_LastFrameTime;

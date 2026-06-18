@@ -8,6 +8,9 @@ public:
     Texture(const std::string& path, bool bHasAlpha = false);
     ~Texture();
 
+    Texture(const Texture&) = delete;
+    Texture& operator=(const Texture&) = delete;
+
     void Bind(unsigned int slot = 0) const;
     void Unbind() const;
 

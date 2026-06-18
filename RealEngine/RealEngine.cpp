@@ -4,7 +4,12 @@
 
 int main()
 {
-    Engine engine("Real Engine 3D", 1280, 720);
+    WindowSettings windowSettings;
+    windowSettings.Title = "Real Engine 3D";
+    windowSettings.Width = 1280;
+    windowSettings.Height = 720;
+
+    Engine engine(windowSettings);
 
     if (engine.Initialize())
     {
