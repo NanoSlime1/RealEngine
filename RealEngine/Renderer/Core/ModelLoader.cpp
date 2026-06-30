@@ -2,6 +2,7 @@
 #include "ModelCache.h"
 #include "Utils/FileSystem.h"
 #include <iostream>
+#include <map>
 #include "assimp/postprocess.h"
 
 std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, std::shared_ptr<Shader> defaultShader)
@@ -12,51 +13,17 @@ std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, 
     size_t lastSlash = filePath.find_last_of("/\\");
     std::string directory = (lastSlash != std::string::npos) ? filePath.substr(0, lastSlash) : ".";
 
+    // Try loading from unified cache
     std::vector<MeshData> cachedMeshes;
-
-    // 1. Try loading from unified cache
-    if (ModelCache::Exists(cachePath))
+    if (ModelCache::Exists(cachePath) && ModelCache::Load(cachePath, cachedMeshes) && !cachedMeshes.empty())
     {
-        if (ModelCache::Load(cachePath, cachedMeshes))
-        {
-            std::cout << "[INFO::ModelCache] Successfully loaded unified model from cache: " << cachePath << std::endl;
-        
-            if (!cachedMeshes.empty())
-            {
-                auto rootObject = std::make_shared<GameObject>("ModelRoot");
-            
-                std::vector<Vertex> mergedVertices;
-                std::vector<unsigned int> mergedIndices;
-            
-                for (const auto& meshData : cachedMeshes)
-                {
-                    unsigned int vertexOffset = static_cast<unsigned int>(mergedVertices.size());
-                    mergedVertices.insert(mergedVertices.end(), meshData.Vertices.begin(), meshData.Vertices.end());
-                
-                    for (unsigned int index : meshData.Indices)
-                    {
-                        mergedIndices.push_back(index + vertexOffset);
-                    }
-                }
-
-                auto engineMesh = std::make_shared<Mesh>(mergedVertices, mergedIndices);
-                rootObject->SetMesh(engineMesh);
-                
-                auto material = std::make_shared<Material>(defaultShader);
-                auto texture = std::make_shared<Texture>(directory + "/diffuse.jpg");
-                material->SetTexture("u_Texture1", texture, 0);
-                material->SetFloat("u_MixValue", 0.0f);
-                rootObject->SetMaterial(material);
-            
-                return rootObject;
-            }
-        }
+        return BuildModel(cachedMeshes, directory, defaultShader);
     }
 
-    // 2. Fallback: Parse via Assimp
+    // Fallback: Parse via Assimp
     Assimp::Importer importer;
     const aiScene* scene = importer.ReadFile(
-        filePath, 
+        filePath,
         aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals
     );
 
@@ -72,35 +39,51 @@ std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, 
     // Save all collected meshes into one unified .rmodel file
     ModelCache::Save(cachePath, meshesToCache);
 
-    // 3. Build merged mesh for the game object
-    std::vector<Vertex> mergedVertices;
-    std::vector<unsigned int> mergedIndices;
+    return BuildModel(meshesToCache, directory, defaultShader);
+}
 
-    for (const auto& meshData : meshesToCache)
+std::shared_ptr<GameObject> ModelLoader::BuildModel(
+    const std::vector<MeshData>& meshes,
+    const std::string& directory,
+    std::shared_ptr<Shader> defaultShader)
+{
+    struct MergedMesh
     {
-        unsigned int vertexOffset = static_cast<unsigned int>(mergedVertices.size());
-        
-        mergedVertices.insert(mergedVertices.end(), meshData.Vertices.begin(), meshData.Vertices.end());
-        
+        std::vector<Vertex> Vertices;
+        std::vector<unsigned int> Indices;
+    };
+
+    std::map<std::string, MergedMesh> meshesByTexture;
+
+    for (const auto& meshData : meshes)
+    {
+        MergedMesh& merged = meshesByTexture[meshData.DiffuseTexture];
+
+        unsigned int vertexOffset = static_cast<unsigned int>(merged.Vertices.size());
+        merged.Vertices.insert(merged.Vertices.end(), meshData.Vertices.begin(), meshData.Vertices.end());
+
         for (unsigned int index : meshData.Indices)
         {
-            mergedIndices.push_back(index + vertexOffset);
+            merged.Indices.push_back(index + vertexOffset);
         }
     }
 
     auto rootObject = std::make_shared<GameObject>("ModelRoot");
-    auto engineMesh = std::make_shared<Mesh>(mergedVertices, mergedIndices);
-    rootObject->SetMesh(engineMesh);
-    
-    if (scene->mNumMeshes > 0)
+
+    for (const auto& [texturePath, merged] : meshesByTexture)
     {
-        aiMesh* firstMesh = scene->mMeshes[0];
-        if (firstMesh->mMaterialIndex < scene->mNumMaterials)
+        auto material = std::make_shared<Material>(defaultShader);
+        if (!texturePath.empty())
         {
-            aiMaterial* aiMat = scene->mMaterials[firstMesh->mMaterialIndex];
-            auto material = ProcessMaterial(aiMat, directory, defaultShader);
-            rootObject->SetMaterial(material);
+            auto texture = std::make_shared<Texture>(directory + "/" + texturePath);
+            material->SetTexture("u_Texture1", texture, 0);
         }
+        material->SetFloat("u_MixValue", 0.0f);
+
+        auto child = std::make_shared<GameObject>(texturePath.empty() ? "Untextured" : texturePath);
+        child->SetMesh(std::make_shared<Mesh>(merged.Vertices, merged.Indices));
+        child->SetMaterial(material);
+        rootObject->AddChild(child);
     }
 
     return rootObject;
@@ -116,7 +99,7 @@ void ModelLoader::ProcessNodeForCache(aiNode* node, const aiScene* scene, std::v
     for (unsigned int i = 0; i < node->mNumMeshes; i++)
     {
         aiMesh* mesh = scene->mMeshes[node->mMeshes[i]];
-        outMeshes.push_back(ProcessMesh(mesh));
+        outMeshes.push_back(ProcessMesh(mesh, scene));
     }
 
     for (unsigned int i = 0; i < node->mNumChildren; i++)
@@ -125,10 +108,15 @@ void ModelLoader::ProcessNodeForCache(aiNode* node, const aiScene* scene, std::v
     }
 }
 
-MeshData ModelLoader::ProcessMesh(aiMesh* mesh)
+MeshData ModelLoader::ProcessMesh(aiMesh* mesh, const aiScene* scene)
 {
     MeshData meshData;
     meshData.Name = (mesh->mName.length > 0) ? mesh->mName.C_Str() : "default_mesh";
+
+    if (mesh->mMaterialIndex < scene->mNumMaterials)
+    {
+        meshData.DiffuseTexture = GetDiffuseTexturePath(scene->mMaterials[mesh->mMaterialIndex]);
+    }
 
     for (unsigned int i = 0; i < mesh->mNumVertices; i++)
     {
@@ -160,30 +148,21 @@ MeshData ModelLoader::ProcessMesh(aiMesh* mesh)
     return meshData;
 }
 
-std::shared_ptr<Material> ModelLoader::ProcessMaterial(
-    aiMaterial* mat, 
-    const std::string& directory, 
-    std::shared_ptr<Shader> defaultShader)
+std::string ModelLoader::GetDiffuseTexturePath(aiMaterial* mat)
 {
-    auto material = std::make_shared<Material>(defaultShader);
-
-    if (mat->GetTextureCount(aiTextureType_DIFFUSE) > 0)
+    if (mat->GetTextureCount(aiTextureType_DIFFUSE) == 0)
     {
-        aiString str;
-        mat->GetTexture(aiTextureType_DIFFUSE, 0, &str);
-        
-        std::string texPath = str.C_Str();
-        if (texPath.rfind(".\\", 0) == 0 || texPath.rfind("./", 0) == 0)
-        {
-            texPath = texPath.substr(2);
-        }
-
-        std::string fullPath = directory + "/" + texPath;
-        
-        auto texture = std::make_shared<Texture>(fullPath);
-        material->SetTexture("u_Texture1", texture, 0);
-        material->SetFloat("u_MixValue", 0.0f);
+        return {};
     }
 
-    return material;
+    aiString str;
+    mat->GetTexture(aiTextureType_DIFFUSE, 0, &str);
+
+    std::string texPath = str.C_Str();
+    if (texPath.rfind(".\\", 0) == 0 || texPath.rfind("./", 0) == 0)
+    {
+        texPath = texPath.substr(2);
+    }
+
+    return texPath;
 }

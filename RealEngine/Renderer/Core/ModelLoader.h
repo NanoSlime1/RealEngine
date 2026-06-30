@@ -5,8 +5,6 @@
 #include <memory>
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
-
-#include "Mesh.h"
 #include "Material.h"
 #include "ModelCache.h"
 #include "Scene/GameObject.h"
@@ -20,7 +18,13 @@ public:
     );
 
 private:
-    static MeshData ProcessMesh(aiMesh* mesh);
+    static MeshData ProcessMesh(aiMesh* mesh, const aiScene* scene);
     static void ProcessNodeForCache(aiNode* node, const aiScene* scene, std::vector<MeshData>& outMeshes, int depth = 0);
-    static std::shared_ptr<Material> ProcessMaterial(aiMaterial* mat, const std::string& directory, std::shared_ptr<Shader> defaultShader);
+    static std::string GetDiffuseTexturePath(aiMaterial* mat);
+    
+    static std::shared_ptr<GameObject> BuildModel(
+        const std::vector<MeshData>& meshes,
+        const std::string& directory,
+        std::shared_ptr<Shader> defaultShader
+    );
 };

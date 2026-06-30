@@ -17,17 +17,22 @@ void ModelCache::Save(const std::string& cachePath, const std::vector<MeshData>&
         return;
     }
 
-    // 1. Write total mesh count
+    // Write total mesh count
     uint32_t meshCount = static_cast<uint32_t>(meshes.size());
     out.write(reinterpret_cast<const char*>(&meshCount), sizeof(meshCount));
 
-    // 2. Write each mesh data
+    // Write each mesh data
     for (const auto& mesh : meshes)
     {
         // Write mesh name length and string
         uint32_t nameLen = static_cast<uint32_t>(mesh.Name.size());
         out.write(reinterpret_cast<const char*>(&nameLen), sizeof(nameLen));
         out.write(mesh.Name.data(), nameLen);
+
+        // Write diffuse texture path
+        uint32_t textureLen = static_cast<uint32_t>(mesh.DiffuseTexture.size());
+        out.write(reinterpret_cast<const char*>(&textureLen), sizeof(textureLen));
+        out.write(mesh.DiffuseTexture.data(), textureLen);
 
         // Write vertices
         uint32_t vertexCount = static_cast<uint32_t>(mesh.Vertices.size());
@@ -63,6 +68,11 @@ bool ModelCache::Load(const std::string& cachePath, std::vector<MeshData>& outMe
         in.read(reinterpret_cast<char*>(&nameLen), sizeof(nameLen));
         outMeshes[i].Name.resize(nameLen);
         in.read(&outMeshes[i].Name[0], nameLen);
+
+        uint32_t textureLen = 0;
+        in.read(reinterpret_cast<char*>(&textureLen), sizeof(textureLen));
+        outMeshes[i].DiffuseTexture.resize(textureLen);
+        in.read(outMeshes[i].DiffuseTexture.data(), textureLen);
 
         uint32_t vertexCount = 0;
         in.read(reinterpret_cast<char*>(&vertexCount), sizeof(vertexCount));

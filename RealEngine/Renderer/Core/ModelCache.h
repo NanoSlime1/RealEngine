@@ -8,6 +8,7 @@
 struct MeshData
 {
     std::string Name;
+    std::string DiffuseTexture;
     std::vector<Vertex> Vertices;
     std::vector<unsigned int> Indices;
 };
