@@ -133,6 +133,15 @@ MeshData ModelLoader::ProcessMesh(aiMesh* mesh, const aiScene* scene)
             vertex.TexCoords = glm::vec2(0.0f, 0.0f);
         }
 
+        if (mesh->HasNormals())
+        {
+            vertex.Normal = glm::vec3(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
+        }
+        else
+        {
+            vertex.Normal = glm::vec3(0.0f, 1.0f, 0.0f);
+        }
+
         meshData.Vertices.push_back(vertex);
     }
 

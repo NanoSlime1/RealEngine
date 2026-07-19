@@ -22,7 +22,9 @@ void Engine::Shutdown()
 {
     m_CubeObject.reset();
     m_Camera.reset();
-    
+    m_DefaultShader.reset();
+    m_ImGuiLayer.Shutdown();
+
     m_Window.Destroy();
 }
 
@@ -36,16 +38,17 @@ bool Engine::Initialize()
     glEnable(GL_DEPTH_TEST);
 
     InputSystem::Initialize(m_Window.GetNative());
+    m_ImGuiLayer.Initialize(m_Window.GetNative());
 
     m_Camera = std::make_unique<Camera>(glm::vec3(0.0f, 0.0f, 5.0f));
     
     //Create Shader
-    auto defaultShader = std::make_shared<Shader>(
+    m_DefaultShader = std::make_shared<Shader>(
         FileSystem::GetShaderPath("default.vert").c_str(),
         FileSystem::GetShaderPath("default.frag").c_str()
     );
 
-    m_CubeObject = ModelLoader::LoadModel("Content/Models/Backpack/backpack.obj", defaultShader);
+    m_CubeObject = ModelLoader::LoadModel("Content/Models/Backpack/backpack.obj", m_DefaultShader);
     
     if (!m_CubeObject)
     {
@@ -69,8 +72,13 @@ void Engine::Run()
         m_LastFrameTime = currentFrameTime;
 
         ProcessInput();
+        m_ImGuiLayer.BeginFrame();
+
         Update(deltaTime);
+        m_DebugPanel.Draw(m_Sun);
+
         Render();
+        m_ImGuiLayer.EndFrame();
 
         m_Window.SwapBuffers();
     }
@@ -84,7 +92,26 @@ void Engine::ProcessInput()
 
 void Engine::Update(float deltaTime)
 {
-    m_Camera->Update(deltaTime);
+    // Like the UE viewport: hold the right mouse button to fly the camera.
+    // Don't start it while the mouse is over an ImGui window, but don't stop it there either.
+    bool wantsCameraControl = InputSystem::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT)
+        && (m_IsCameraControlled || !m_ImGuiLayer.WantsMouse());
+
+    if (wantsCameraControl != m_IsCameraControlled)
+    {
+        m_IsCameraControlled = wantsCameraControl;
+        InputSystem::SetCursorCaptured(m_IsCameraControlled);
+    }
+
+    if (m_IsCameraControlled)
+    {
+        m_Camera->Update(deltaTime);
+    }
+
+    if (!m_CubeObject)
+    {
+        return;
+    }
 
     constexpr float rotationSpeed = 50.0f;
     m_CubeObject->transform.Rotation.y += rotationSpeed * deltaTime;
@@ -100,9 +127,24 @@ void Engine::Render()
     glClearColor(0.12f, 0.12f, 0.14f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+    if (!m_CubeObject)
+    {
+        return;
+    }
+
     glm::mat4 view = m_Camera->GetViewMatrix();
     glm::mat4 projection = m_Camera->GetProjectionMatrix(m_Window.GetAspectRatio());
+
+    // Same for every object, so set once per frame instead of per draw
+    m_DefaultShader->Use();
     
+    // A zero vector from the UI can't be normalized
+    glm::vec3 lightDirection = glm::length(m_Sun.Direction) > 0.0001f
+        ? glm::normalize(m_Sun.Direction)
+        : glm::vec3(0.0f, -1.0f, 0.0f);
+    m_DefaultShader->SetVec3("u_LightDirection", lightDirection);
+    m_DefaultShader->SetVec3("u_LightColor", m_Sun.Color * m_Sun.Intensity);
+
     // GameObject binds material, sets MVP and draws mesh
     m_CubeObject->Draw(view, projection);
 }

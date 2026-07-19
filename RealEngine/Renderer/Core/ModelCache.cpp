@@ -2,6 +2,14 @@
 #include <fstream>
 #include <iostream>
 
+namespace
+{
+    // File signature: the bytes "RMDL" read as a little-endian uint32
+    constexpr uint32_t CacheMagic = 0x4C444D52;
+    
+    constexpr uint32_t CacheVersion = 3;
+}
+
 bool ModelCache::Exists(const std::string& cachePath)
 {
     std::ifstream file(cachePath, std::ios::binary);
@@ -16,6 +24,10 @@ void ModelCache::Save(const std::string& cachePath, const std::vector<MeshData>&
         std::cout << "[ERROR::ModelCache] Failed to create cache file: " << cachePath << std::endl;
         return;
     }
+
+    // Write header
+    out.write(reinterpret_cast<const char*>(&CacheMagic), sizeof(CacheMagic));
+    out.write(reinterpret_cast<const char*>(&CacheVersion), sizeof(CacheVersion));
 
     // Write total mesh count
     uint32_t meshCount = static_cast<uint32_t>(meshes.size());
@@ -53,6 +65,17 @@ bool ModelCache::Load(const std::string& cachePath, std::vector<MeshData>& outMe
     std::ifstream in(cachePath, std::ios::binary);
     if (!in.is_open())
     {
+        return false;
+    }
+
+    uint32_t magic = 0;
+    uint32_t version = 0;
+    in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
+    in.read(reinterpret_cast<char*>(&version), sizeof(version));
+
+    if (!in || magic != CacheMagic || version != CacheVersion)
+    {
+        std::cout << "[INFO::ModelCache] Cache is outdated, rebuilding: " << cachePath << std::endl;
         return false;
     }
 

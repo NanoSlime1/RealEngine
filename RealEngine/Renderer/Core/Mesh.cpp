@@ -14,7 +14,8 @@ Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>&
     m_VAO.AddBuffer(m_VBO, AttributeLocation::Position, 3, GL_FLOAT, false, sizeof(Vertex), (void*)offsetof(Vertex, Position));
     m_VAO.AddBuffer(m_VBO, AttributeLocation::Color, 3, GL_FLOAT, false, sizeof(Vertex), (void*)offsetof(Vertex, Color));
     m_VAO.AddBuffer(m_VBO, AttributeLocation::TexCoord, 2, GL_FLOAT, false, sizeof(Vertex), (void*)offsetof(Vertex, TexCoords));
-    
+    m_VAO.AddBuffer(m_VBO, AttributeLocation::Normal, 3, GL_FLOAT, false, sizeof(Vertex), (void*)offsetof(Vertex, Normal));
+
     m_EBO = std::make_unique<IndexBuffer>(indices.data(), static_cast<unsigned int>(indices.size()));
 }
 

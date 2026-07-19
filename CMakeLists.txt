@@ -41,6 +41,28 @@ set(ASSIMP_INJECT_DEBUG_POSTFIX OFF CACHE BOOL "" FORCE)
 set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(assimp)
 
+# 5. Fetch Dear ImGui
+FetchContent_Declare(
+        imgui
+        URL https://github.com/ocornut/imgui/archive/refs/tags/v1.91.5-docking.zip
+)
+FetchContent_MakeAvailable(imgui)
+
+add_library(imgui STATIC
+        ${imgui_SOURCE_DIR}/imgui.cpp
+        ${imgui_SOURCE_DIR}/imgui_draw.cpp
+        ${imgui_SOURCE_DIR}/imgui_tables.cpp
+        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+        ${imgui_SOURCE_DIR}/imgui_demo.cpp
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+)
+target_include_directories(imgui PUBLIC
+        ${imgui_SOURCE_DIR}
+        ${imgui_SOURCE_DIR}/backends
+)
+target_link_libraries(imgui PUBLIC glfw)
+
 # Source files
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
         "RealEngine/*.cpp"
@@ -63,7 +85,7 @@ target_include_directories(RealEngine PRIVATE
 )
 
 # Link Libraries
-target_link_libraries(RealEngine PRIVATE glfw glm::glm assimp)
+target_link_libraries(RealEngine PRIVATE glfw glm::glm assimp imgui)
 
 # Post-build asset copying
 add_custom_command(TARGET RealEngine POST_BUILD

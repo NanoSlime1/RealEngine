@@ -14,6 +14,9 @@ public:
     static bool IsKeyReleased(int keyCode);
 
     // Mouse queries
+    static bool IsMouseButtonPressed(int button);
+    static void SetCursorCaptured(bool captured);
+
     static float GetMouseX() { return s_MouseX; }
     static float GetMouseY() { return s_MouseY; }
     static float GetMouseOffsetX() { return s_MouseOffsetX; }

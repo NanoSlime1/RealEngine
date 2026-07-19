@@ -8,9 +8,6 @@ void InputSystem::Initialize(GLFWwindow* window)
     glfwSetKeyCallback(window, KeyCallback);
     glfwSetCursorPosCallback(window, MousePositionCallback);
     glfwSetScrollCallback(window, ScrollCallback);
-
-    // Capture cursor for 3D camera
-    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 }
 
 void InputSystem::Update()
@@ -33,6 +30,24 @@ bool InputSystem::IsKeyReleased(int keyCode)
 {
     if (!s_Window) return true;
     return glfwGetKey(s_Window, keyCode) == GLFW_RELEASE;
+}
+
+bool InputSystem::IsMouseButtonPressed(int button)
+{
+    if (!s_Window) return false;
+    return glfwGetMouseButton(s_Window, button) == GLFW_PRESS;
+}
+
+void InputSystem::SetCursorCaptured(bool captured)
+{
+    if (!s_Window) return;
+
+    glfwSetInputMode(s_Window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+
+    // Switching the mode warps the cursor, skip that jump instead of turning it into camera rotation
+    s_FirstMouseInput = true;
+    s_MouseOffsetX = 0.0f;
+    s_MouseOffsetY = 0.0f;
 }
 
 void InputSystem::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)

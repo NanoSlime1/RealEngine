@@ -7,7 +7,10 @@
 
 #include "Core/Camera.h"
 #include "Core/Window.h"
+#include "Editor/ImGuiLayer.h"
+#include "Editor/Panels/DebugPanel.h"
 #include "Scene/GameObject.h"
+#include "Scene/DirectionalLight.h"
 #include "Renderer/Core/Texture.h"
 #include "Renderer/Shaders/Shader.h"
 
@@ -27,16 +30,22 @@ private:
     void ProcessInput();
     void Update(float deltaTime);
     void Render();
-    
+
     void Shutdown();
 
 private:
     WindowSettings m_WindowSettings;
     Window m_Window;
+    ImGuiLayer m_ImGuiLayer;
+    DebugPanel m_DebugPanel;
     bool m_IsRunning;
+    bool m_IsCameraControlled = false;
 
     float m_LastFrameTime;
     
     std::unique_ptr<Camera> m_Camera;
     std::shared_ptr<GameObject> m_CubeObject;
+
+    std::shared_ptr<Shader> m_DefaultShader;
+    DirectionalLight m_Sun;
 };

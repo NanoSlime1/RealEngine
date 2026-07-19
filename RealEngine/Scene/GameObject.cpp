@@ -21,8 +21,13 @@ void GameObject::Draw(const glm::mat4& view, const glm::mat4& projection, const 
     {
         glm::mat4 mvp = projection * view * currentMatrix;
         
+        // Camera position is the translation part of the inverse view matrix
+        glm::vec3 cameraPosition = glm::vec3(glm::inverse(view)[3]);
+
         m_Material->Bind();
         m_Material->SetMatrix4("u_MVP", mvp);
+        m_Material->SetMatrix4("u_Model", currentMatrix);
+        m_Material->GetShader()->SetVec3("u_ViewPos", cameraPosition);
 
         m_Mesh->Draw();
     }
