@@ -14,6 +14,10 @@ struct Vertex
     glm::vec3 Color;
     glm::vec2 TexCoords;
     glm::vec3 Normal;
+
+    // Tangent = texture right (U), Bitangent = texture up (V), Normal = out of the surface.
+    glm::vec3 Tangent;
+    glm::vec3 Bitangent;
 };
 
 class Mesh

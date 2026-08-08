@@ -20,7 +20,7 @@ public:
 private:
     static MeshData ProcessMesh(aiMesh* mesh, const aiScene* scene);
     static void ProcessNodeForCache(aiNode* node, const aiScene* scene, std::vector<MeshData>& outMeshes, int depth = 0);
-    static std::string GetDiffuseTexturePath(aiMaterial* mat);
+    static std::string GetTexturePath(aiMaterial* mat, aiTextureType type);
     
     static std::shared_ptr<GameObject> BuildModel(
         const std::vector<MeshData>& meshes,

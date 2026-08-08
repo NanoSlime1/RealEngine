@@ -2,6 +2,7 @@
 #include "Core/InputSystem.h"
 #include "Utils/FileSystem.h"
 #include "Renderer/Core/ModelLoader.h"
+#include "Renderer/Core/Primitives.h"
 #include <iostream>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -23,6 +24,8 @@ void Engine::Shutdown()
     m_CubeObject.reset();
     m_Camera.reset();
     m_DefaultShader.reset();
+    m_GizmoShader.reset();
+    m_SphereMesh.reset();
     m_ImGuiLayer.Shutdown();
 
     m_Window.Destroy();
@@ -47,6 +50,12 @@ bool Engine::Initialize()
         FileSystem::GetShaderPath("default.vert").c_str(),
         FileSystem::GetShaderPath("default.frag").c_str()
     );
+
+    m_GizmoShader = std::make_shared<Shader>(
+        FileSystem::GetShaderPath("gizmo.vert").c_str(),
+        FileSystem::GetShaderPath("gizmo.frag").c_str()
+    );
+    m_SphereMesh = Primitives::CreateSphere();
 
     m_CubeObject = ModelLoader::LoadModel("Content/Models/Backpack/backpack.obj", m_DefaultShader);
     
@@ -75,7 +84,9 @@ void Engine::Run()
         m_ImGuiLayer.BeginFrame();
 
         Update(deltaTime);
-        m_DebugPanel.Draw(m_Sun);
+        m_DebugPanel.Draw(m_Sun, m_PointLight);
+        m_HierarchyPanel.Draw(m_CubeObject);
+        m_InspectorPanel.Draw(m_HierarchyPanel.GetSelected().get());
 
         Render();
         m_ImGuiLayer.EndFrame();
@@ -107,30 +118,12 @@ void Engine::Update(float deltaTime)
     {
         m_Camera->Update(deltaTime);
     }
-
-    if (!m_CubeObject)
-    {
-        return;
-    }
-
-    constexpr float rotationSpeed = 50.0f;
-    m_CubeObject->transform.Rotation.y += rotationSpeed * deltaTime;
-
-    if (m_CubeObject->transform.Rotation.y >= 360.0f)
-    {
-        m_CubeObject->transform.Rotation.y -= 360.0f;
-    }
 }
 
 void Engine::Render()
 {
     glClearColor(0.12f, 0.12f, 0.14f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    if (!m_CubeObject)
-    {
-        return;
-    }
 
     glm::mat4 view = m_Camera->GetViewMatrix();
     glm::mat4 projection = m_Camera->GetProjectionMatrix(m_Window.GetAspectRatio());
@@ -145,6 +138,28 @@ void Engine::Render()
     m_DefaultShader->SetVec3("u_LightDirection", lightDirection);
     m_DefaultShader->SetVec3("u_LightColor", m_Sun.Color * m_Sun.Intensity);
 
+    m_DefaultShader->SetVec3("u_PointLightPosition", m_PointLight.Position);
+    m_DefaultShader->SetVec3("u_PointLightColor", m_PointLight.Color * m_PointLight.Intensity);
+    m_DefaultShader->SetFloat("u_PointLightRadius", glm::max(m_PointLight.Radius, 0.001f));
+
     // GameObject binds material, sets MVP and draws mesh
-    m_CubeObject->Draw(view, projection);
+    if (m_CubeObject)
+    {
+        m_CubeObject->Draw(view, projection);
+    }
+
+    RenderGizmos(projection * view);
+}
+
+void Engine::RenderGizmos(const glm::mat4& viewProjection)
+{
+    constexpr float gizmoSize = 0.08f;
+
+    glm::mat4 model = glm::translate(glm::mat4(1.0f), m_PointLight.Position);
+    model = glm::scale(model, glm::vec3(gizmoSize));
+
+    m_GizmoShader->Use();
+    m_GizmoShader->SetMat4("u_MVP", viewProjection * model);
+    m_GizmoShader->SetVec3("u_Color", m_PointLight.Color);
+    m_SphereMesh->Draw();
 }

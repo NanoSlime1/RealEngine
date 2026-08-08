@@ -7,7 +7,22 @@ namespace
     // File signature: the bytes "RMDL" read as a little-endian uint32
     constexpr uint32_t CacheMagic = 0x4C444D52;
     
-    constexpr uint32_t CacheVersion = 3;
+    constexpr uint32_t CacheVersion = 4;
+
+    void WriteString(std::ofstream& out, const std::string& value)
+    {
+        uint32_t length = static_cast<uint32_t>(value.size());
+        out.write(reinterpret_cast<const char*>(&length), sizeof(length));
+        out.write(value.data(), length);
+    }
+
+    void ReadString(std::ifstream& in, std::string& value)
+    {
+        uint32_t length = 0;
+        in.read(reinterpret_cast<char*>(&length), sizeof(length));
+        value.resize(length);
+        in.read(value.data(), length);
+    }
 }
 
 bool ModelCache::Exists(const std::string& cachePath)
@@ -36,15 +51,10 @@ void ModelCache::Save(const std::string& cachePath, const std::vector<MeshData>&
     // Write each mesh data
     for (const auto& mesh : meshes)
     {
-        // Write mesh name length and string
-        uint32_t nameLen = static_cast<uint32_t>(mesh.Name.size());
-        out.write(reinterpret_cast<const char*>(&nameLen), sizeof(nameLen));
-        out.write(mesh.Name.data(), nameLen);
-
-        // Write diffuse texture path
-        uint32_t textureLen = static_cast<uint32_t>(mesh.DiffuseTexture.size());
-        out.write(reinterpret_cast<const char*>(&textureLen), sizeof(textureLen));
-        out.write(mesh.DiffuseTexture.data(), textureLen);
+        WriteString(out, mesh.Name);
+        WriteString(out, mesh.DiffuseTexture);
+        WriteString(out, mesh.SpecularTexture);
+        WriteString(out, mesh.NormalTexture);
 
         // Write vertices
         uint32_t vertexCount = static_cast<uint32_t>(mesh.Vertices.size());
@@ -87,15 +97,10 @@ bool ModelCache::Load(const std::string& cachePath, std::vector<MeshData>& outMe
     // 2. Read each mesh data
     for (uint32_t i = 0; i < meshCount; i++)
     {
-        uint32_t nameLen = 0;
-        in.read(reinterpret_cast<char*>(&nameLen), sizeof(nameLen));
-        outMeshes[i].Name.resize(nameLen);
-        in.read(&outMeshes[i].Name[0], nameLen);
-
-        uint32_t textureLen = 0;
-        in.read(reinterpret_cast<char*>(&textureLen), sizeof(textureLen));
-        outMeshes[i].DiffuseTexture.resize(textureLen);
-        in.read(outMeshes[i].DiffuseTexture.data(), textureLen);
+        ReadString(in, outMeshes[i].Name);
+        ReadString(in, outMeshes[i].DiffuseTexture);
+        ReadString(in, outMeshes[i].SpecularTexture);
+        ReadString(in, outMeshes[i].NormalTexture);
 
         uint32_t vertexCount = 0;
         in.read(reinterpret_cast<char*>(&vertexCount), sizeof(vertexCount));

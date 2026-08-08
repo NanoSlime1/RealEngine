@@ -3,6 +3,7 @@
 #include "Utils/FileSystem.h"
 #include <iostream>
 #include <map>
+#include <tuple>
 #include "assimp/postprocess.h"
 
 std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, std::shared_ptr<Shader> defaultShader)
@@ -53,11 +54,14 @@ std::shared_ptr<GameObject> ModelLoader::BuildModel(
         std::vector<unsigned int> Indices;
     };
 
-    std::map<std::string, MergedMesh> meshesByTexture;
+    // Meshes can only be merged if all their textures match
+    using TextureSet = std::tuple<std::string, std::string, std::string>; // diffuse, specular, normal
+    std::map<TextureSet, MergedMesh> meshesByTexture;
 
     for (const auto& meshData : meshes)
     {
-        MergedMesh& merged = meshesByTexture[meshData.DiffuseTexture];
+        TextureSet textures{ meshData.DiffuseTexture, meshData.SpecularTexture, meshData.NormalTexture };
+        MergedMesh& merged = meshesByTexture[textures];
 
         unsigned int vertexOffset = static_cast<unsigned int>(merged.Vertices.size());
         merged.Vertices.insert(merged.Vertices.end(), meshData.Vertices.begin(), meshData.Vertices.end());
@@ -70,17 +74,28 @@ std::shared_ptr<GameObject> ModelLoader::BuildModel(
 
     auto rootObject = std::make_shared<GameObject>("ModelRoot");
 
-    for (const auto& [texturePath, merged] : meshesByTexture)
+    for (const auto& [textures, merged] : meshesByTexture)
     {
+        const auto& [diffusePath, specularPath, normalPath] = textures;
+
         auto material = std::make_shared<Material>(defaultShader);
-        if (!texturePath.empty())
+        if (!diffusePath.empty())
         {
-            auto texture = std::make_shared<Texture>(directory + "/" + texturePath);
-            material->SetTexture("u_Texture1", texture, 0);
+            material->SetTexture("u_Texture1", std::make_shared<Texture>(directory + "/" + diffusePath), 0);
+        }
+        if (!specularPath.empty())
+        {
+            material->SetTexture("u_SpecularMap", std::make_shared<Texture>(directory + "/" + specularPath), 1);
+        }
+        if (!normalPath.empty())
+        {
+            material->SetTexture("u_NormalMap", std::make_shared<Texture>(directory + "/" + normalPath), 2);
         }
         material->SetFloat("u_MixValue", 0.0f);
+        material->SetFloat("u_HasSpecularMap", specularPath.empty() ? 0.0f : 1.0f);
+        material->SetFloat("u_HasNormalMap", normalPath.empty() ? 0.0f : 1.0f);
 
-        auto child = std::make_shared<GameObject>(texturePath.empty() ? "Untextured" : texturePath);
+        auto child = std::make_shared<GameObject>(diffusePath.empty() ? "Untextured" : diffusePath);
         child->SetMesh(std::make_shared<Mesh>(merged.Vertices, merged.Indices));
         child->SetMaterial(material);
         rootObject->AddChild(child);
@@ -115,7 +130,16 @@ MeshData ModelLoader::ProcessMesh(aiMesh* mesh, const aiScene* scene)
 
     if (mesh->mMaterialIndex < scene->mNumMaterials)
     {
-        meshData.DiffuseTexture = GetDiffuseTexturePath(scene->mMaterials[mesh->mMaterialIndex]);
+        aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
+        meshData.DiffuseTexture = GetTexturePath(material, aiTextureType_DIFFUSE);
+        meshData.SpecularTexture = GetTexturePath(material, aiTextureType_SPECULAR);
+        meshData.NormalTexture = GetTexturePath(material, aiTextureType_NORMALS);
+
+        // OBJ files store normal maps as "map_Bump", which Assimp reports as a height map
+        if (meshData.NormalTexture.empty())
+        {
+            meshData.NormalTexture = GetTexturePath(material, aiTextureType_HEIGHT);
+        }
     }
 
     for (unsigned int i = 0; i < mesh->mNumVertices; i++)
@@ -142,6 +166,17 @@ MeshData ModelLoader::ProcessMesh(aiMesh* mesh, const aiScene* scene)
             vertex.Normal = glm::vec3(0.0f, 1.0f, 0.0f);
         }
 
+        if (mesh->HasTangentsAndBitangents())
+        {
+            vertex.Tangent = glm::vec3(mesh->mTangents[i].x, mesh->mTangents[i].y, mesh->mTangents[i].z);
+            vertex.Bitangent = glm::vec3(mesh->mBitangents[i].x, mesh->mBitangents[i].y, mesh->mBitangents[i].z);
+        }
+        else
+        {
+            vertex.Tangent = glm::vec3(1.0f, 0.0f, 0.0f);
+            vertex.Bitangent = glm::vec3(0.0f, 0.0f, 1.0f);
+        }
+
         meshData.Vertices.push_back(vertex);
     }
 
@@ -157,15 +192,15 @@ MeshData ModelLoader::ProcessMesh(aiMesh* mesh, const aiScene* scene)
     return meshData;
 }
 
-std::string ModelLoader::GetDiffuseTexturePath(aiMaterial* mat)
+std::string ModelLoader::GetTexturePath(aiMaterial* mat, aiTextureType type)
 {
-    if (mat->GetTextureCount(aiTextureType_DIFFUSE) == 0)
+    if (mat->GetTextureCount(type) == 0)
     {
         return {};
     }
 
     aiString str;
-    mat->GetTexture(aiTextureType_DIFFUSE, 0, &str);
+    mat->GetTexture(type, 0, &str);
 
     std::string texPath = str.C_Str();
     if (texPath.rfind(".\\", 0) == 0 || texPath.rfind("./", 0) == 0)

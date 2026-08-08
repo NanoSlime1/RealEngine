@@ -9,8 +9,12 @@
 #include "Core/Window.h"
 #include "Editor/ImGuiLayer.h"
 #include "Editor/Panels/DebugPanel.h"
+#include "Editor/Panels/HierarchyPanel.h"
+#include "Editor/Panels/InspectorPanel.h"
 #include "Scene/GameObject.h"
 #include "Scene/DirectionalLight.h"
+#include "Scene/PointLight.h"
+#include "Renderer/Core/Mesh.h"
 #include "Renderer/Core/Texture.h"
 #include "Renderer/Shaders/Shader.h"
 
@@ -30,6 +34,7 @@ private:
     void ProcessInput();
     void Update(float deltaTime);
     void Render();
+    void RenderGizmos(const glm::mat4& viewProjection);
 
     void Shutdown();
 
@@ -38,6 +43,8 @@ private:
     Window m_Window;
     ImGuiLayer m_ImGuiLayer;
     DebugPanel m_DebugPanel;
+    HierarchyPanel m_HierarchyPanel;
+    InspectorPanel m_InspectorPanel;
     bool m_IsRunning;
     bool m_IsCameraControlled = false;
 
@@ -48,4 +55,8 @@ private:
 
     std::shared_ptr<Shader> m_DefaultShader;
     DirectionalLight m_Sun;
+    PointLight m_PointLight;
+
+    std::shared_ptr<Shader> m_GizmoShader;
+    std::shared_ptr<Mesh> m_SphereMesh;
 };
