@@ -40,3 +40,22 @@ void GameObject::Draw(const glm::mat4& view, const glm::mat4& projection, const 
         }
     }
 }
+
+void GameObject::DrawDepth(const Shader& depthShader, const glm::mat4& lightViewProjection, const glm::mat4& parentMatrix) const
+{
+    glm::mat4 currentMatrix = parentMatrix * transform.GetModelMatrix();
+
+    if (m_Mesh)
+    {
+        depthShader.SetMat4("u_LightSpaceMVP", lightViewProjection * currentMatrix);
+        m_Mesh->Draw();
+    }
+
+    for (const auto& child : m_Children)
+    {
+        if (child)
+        {
+            child->DrawDepth(depthShader, lightViewProjection, currentMatrix);
+        }
+    }
+}

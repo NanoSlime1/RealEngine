@@ -5,6 +5,7 @@ in vec2 v_TexCoord;
 in vec3 v_Normal;
 in vec3 v_WorldPos;
 in mat3 v_TBN;
+in vec4 v_LightSpacePos;
 
 out vec4 FragColor;
 
@@ -15,6 +16,7 @@ uniform float u_MixValue;     // Blending factor between textures (0.0 to 1.0)
 
 uniform sampler2D u_SpecularMap;
 uniform sampler2D u_NormalMap;
+uniform float u_HasDiffuseMap;
 uniform float u_HasSpecularMap;
 uniform float u_HasNormalMap;
 
@@ -25,6 +27,8 @@ uniform vec3 u_LightColor;
 uniform vec3 u_PointLightPosition;
 uniform vec3 u_PointLightColor;
 uniform float u_PointLightRadius;
+
+uniform sampler2D u_ShadowMap;
 
 const float AmbientStrength = 0.15;
 const float SpecularStrength = 0.3;
@@ -43,13 +47,47 @@ vec3 CalculateLight(vec3 toLight, vec3 lightColor, vec3 normal, vec3 toCamera, v
     return diffuse + specular;
 }
 
+// 0 = fully lit by the sun, 1 = fully in shadow
+float CalculateShadow(vec3 normal, vec3 toLight)
+{
+    // To 0..1 shadow map coordinates
+    vec3 coords = v_LightSpacePos.xyz / v_LightSpacePos.w;
+    coords = coords * 0.5 + 0.5;
+
+    // Outside the area the shadow map covers
+    if (coords.z > 1.0)
+    {
+        return 0.0;
+    }
+
+    // Against shadow acne
+    float bias = max(0.005 * (1.0 - dot(normal, toLight)), 0.0005);
+
+    // PCF: 3x3 average for softer edges
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / vec2(textureSize(u_ShadowMap, 0));
+    for (int x = -1; x <= 1; x++)
+    {
+        for (int y = -1; y <= 1; y++)
+        {
+            float closestDepth = texture(u_ShadowMap, coords.xy + vec2(x, y) * texelSize).r;
+            shadow += coords.z - bias > closestDepth ? 1.0 : 0.0;
+        }
+    }
+    return shadow / 9.0;
+}
+
 void main()
 {
-    vec4 tex1 = texture(u_Texture1, v_TexCoord);
-    vec4 tex2 = texture(u_Texture2, v_TexCoord);
+    vec4 baseColor = vec4(v_Color, 1.0);
+    if (u_HasDiffuseMap > 0.5)
+    {
+        vec4 tex1 = texture(u_Texture1, v_TexCoord);
+        vec4 tex2 = texture(u_Texture2, v_TexCoord);
 
-    // Blend the two textures based on mix value
-    vec4 baseColor = mix(tex1, tex2, u_MixValue) * vec4(v_Color, 1.0);
+        // Blend the two textures based on mix value
+        baseColor *= mix(tex1, tex2, u_MixValue);
+    }
 
     vec3 normal = normalize(v_Normal);
     if (u_HasNormalMap > 0.5)
@@ -59,13 +97,15 @@ void main()
     }
 
     vec3 toCamera = normalize(u_ViewPos - v_WorldPos);
-    
+
     float specularMask = u_HasSpecularMap > 0.5 ? texture(u_SpecularMap, v_TexCoord).r : SpecularStrength;
 
     vec3 color = AmbientStrength * u_LightColor * baseColor.rgb;
 
     // Sun
-    color += CalculateLight(-u_LightDirection, u_LightColor, normal, toCamera, baseColor.rgb, specularMask);
+    vec3 toSun = -u_LightDirection;
+    float shadow = CalculateShadow(normalize(v_Normal), toSun);
+    color += (1.0 - shadow) * CalculateLight(toSun, u_LightColor, normal, toCamera, baseColor.rgb, specularMask);
 
     // Point light, smoothly to zero at radius
     vec3 toPointLight = u_PointLightPosition - v_WorldPos;

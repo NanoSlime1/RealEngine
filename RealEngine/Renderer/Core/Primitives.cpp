@@ -12,7 +12,7 @@ namespace Primitives
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
 
-        // Rings go from the top pole to the bottom pole, segments go around like longitude lines
+        // Rings go top to bottom, segments go around
         for (int ring = 0; ring <= rings; ring++)
         {
             float theta = glm::pi<float>() * static_cast<float>(ring) / static_cast<float>(rings);
@@ -36,7 +36,7 @@ namespace Primitives
             }
         }
 
-        // Two triangles per quad between neighbouring rings and segments
+        // Two triangles per quad
         const int verticesPerRing = segments + 1;
         for (int ring = 0; ring < rings; ring++)
         {
@@ -50,6 +50,34 @@ namespace Primitives
             }
         }
 
+        return std::make_shared<Mesh>(vertices, indices);
+    }
+
+    std::shared_ptr<Mesh> CreatePlane(float size, const glm::vec3& color)
+    {
+        const float half = size * 0.5f;
+        const glm::vec3 corners[4] = {
+            { -half, 0.0f, -half },
+            {  half, 0.0f, -half },
+            {  half, 0.0f,  half },
+            { -half, 0.0f,  half },
+        };
+        const glm::vec2 uvs[4] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+
+        std::vector<Vertex> vertices;
+        for (int i = 0; i < 4; i++)
+        {
+            Vertex vertex{};
+            vertex.Position = corners[i];
+            vertex.Color = color;
+            vertex.TexCoords = uvs[i];
+            vertex.Normal = glm::vec3(0.0f, 1.0f, 0.0f);
+            vertex.Tangent = glm::vec3(1.0f, 0.0f, 0.0f);
+            vertex.Bitangent = glm::vec3(0.0f, 0.0f, 1.0f);
+            vertices.push_back(vertex);
+        }
+
+        std::vector<unsigned int> indices = { 0, 2, 1, 0, 3, 2 };
         return std::make_shared<Mesh>(vertices, indices);
     }
 }

@@ -12,9 +12,11 @@ out vec2 v_TexCoord;
 out vec3 v_Normal;
 out vec3 v_WorldPos;
 out mat3 v_TBN;
+out vec4 v_LightSpacePos;
 
 uniform mat4 u_MVP;
 uniform mat4 u_Model;
+uniform mat4 u_LightSpaceMatrix;
 
 void main()
 {
@@ -22,10 +24,11 @@ void main()
     v_Color = aColor;
     v_TexCoord = aTexCoord;
 
-    // Normals need the inverse-transpose so non-uniform scale doesn't skew them
+    // Inverse-transpose keeps normals right under non-uniform scale
     mat3 normalMatrix = mat3(transpose(inverse(u_Model)));
     v_Normal = normalMatrix * aNormal;
     v_WorldPos = vec3(u_Model * vec4(aPos, 1.0));
+    v_LightSpacePos = u_LightSpaceMatrix * vec4(v_WorldPos, 1.0);
 
     // Converts normal map vectors from texture space to world space
     vec3 T = normalize(normalMatrix * aTangent);

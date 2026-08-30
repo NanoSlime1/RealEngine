@@ -36,7 +36,7 @@ void HierarchyPanel::DrawNode(const std::shared_ptr<GameObject>& node)
         flags |= ImGuiTreeNodeFlags_Selected;
     }
 
-    // The pointer is a unique ID, so objects with the same name don't clash
+    // Names can repeat, the pointer can't
     bool isOpen = ImGui::TreeNodeEx(node.get(), flags, "%s", node->GetName().c_str());
 
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())

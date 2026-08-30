@@ -12,7 +12,7 @@ void InputSystem::Initialize(GLFWwindow* window)
 
 void InputSystem::Update()
 {
-    // Reset offsets after each frame so continuous movement doesn't keep accumulating old delta
+    // Reset offsets after each frame
     s_MouseOffsetX = 0.0f;
     s_MouseOffsetY = 0.0f;
     s_ScrollOffset = 0.0f;
@@ -44,7 +44,7 @@ void InputSystem::SetCursorCaptured(bool captured)
 
     glfwSetInputMode(s_Window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
 
-    // Switching the mode warps the cursor, skip that jump instead of turning it into camera rotation
+    // Switching the mode warps the cursor, ignore that jump
     s_FirstMouseInput = true;
     s_MouseOffsetX = 0.0f;
     s_MouseOffsetY = 0.0f;

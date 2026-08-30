@@ -14,8 +14,7 @@ void DebugPanel::Draw(DirectionalLight& sun, PointLight& pointLight)
     const ImGuiIO& io = ImGui::GetIO();
     ImGui::Text("FPS: %.1f (%.2f ms)", io.Framerate, 1000.0f / io.Framerate);
     ImGui::TextDisabled("Hold RMB to move the camera");
-
-    // Both sections have "Color" and "Intensity", PushID keeps their ImGui IDs apart
+    
     ImGui::PushID("Sun");
     ImGui::SeparatorText("Sun");
     ImGui::DragFloat3("Direction", &sun.Direction.x, 0.01f, -1.0f, 1.0f);

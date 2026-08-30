@@ -11,7 +11,7 @@ public:
     ImGuiLayer(const ImGuiLayer&) = delete;
     ImGuiLayer& operator=(const ImGuiLayer&) = delete;
 
-    // Must be called after InputSystem::Initialize, so ImGui can chain our GLFW callbacks
+    // Call after InputSystem::Initialize
     void Initialize(GLFWwindow* window);
     void Shutdown();
 

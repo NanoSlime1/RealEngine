@@ -92,6 +92,7 @@ std::shared_ptr<GameObject> ModelLoader::BuildModel(
             material->SetTexture("u_NormalMap", std::make_shared<Texture>(directory + "/" + normalPath), 2);
         }
         material->SetFloat("u_MixValue", 0.0f);
+        material->SetFloat("u_HasDiffuseMap", diffusePath.empty() ? 0.0f : 1.0f);
         material->SetFloat("u_HasSpecularMap", specularPath.empty() ? 0.0f : 1.0f);
         material->SetFloat("u_HasNormalMap", normalPath.empty() ? 0.0f : 1.0f);
 

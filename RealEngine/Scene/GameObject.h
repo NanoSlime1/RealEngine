@@ -30,6 +30,9 @@ public:
     
     void Draw(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& parentMatrix = glm::mat4(1.0f)) const;
 
+    // For the shadow pass
+    void DrawDepth(const Shader& depthShader, const glm::mat4& lightViewProjection, const glm::mat4& parentMatrix = glm::mat4(1.0f)) const;
+
 public:
     Transform transform;
 

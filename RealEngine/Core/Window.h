@@ -24,6 +24,8 @@ public:
     void Destroy();
     
     float GetAspectRatio() const;
+    int GetWidth() const { return m_Width; }
+    int GetHeight() const { return m_Height; }
 
     bool ShouldClose() const;
     void SwapBuffers() const;

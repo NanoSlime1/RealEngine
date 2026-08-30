@@ -2,7 +2,6 @@
 
 #include <glm/glm.hpp>
 
-// Light that shines in all directions from one point, like a light bulb
 struct PointLight
 {
     glm::vec3 Position = glm::vec3(1.5f, 1.0f, 2.0f);

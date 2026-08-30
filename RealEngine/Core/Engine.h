@@ -15,6 +15,7 @@
 #include "Scene/DirectionalLight.h"
 #include "Scene/PointLight.h"
 #include "Renderer/Core/Mesh.h"
+#include "Renderer/Core/ShadowMap.h"
 #include "Renderer/Core/Texture.h"
 #include "Renderer/Shaders/Shader.h"
 
@@ -35,6 +36,8 @@ private:
     void Update(float deltaTime);
     void Render();
     void RenderGizmos(const glm::mat4& viewProjection);
+    void RenderShadowMap(const glm::mat4& lightSpaceMatrix);
+    glm::mat4 ComputeLightSpaceMatrix(const glm::vec3& lightDirection) const;
 
     void Shutdown();
 
@@ -51,6 +54,7 @@ private:
     float m_LastFrameTime;
     
     std::unique_ptr<Camera> m_Camera;
+    std::shared_ptr<GameObject> m_SceneRoot;
     std::shared_ptr<GameObject> m_CubeObject;
 
     std::shared_ptr<Shader> m_DefaultShader;
@@ -59,4 +63,7 @@ private:
 
     std::shared_ptr<Shader> m_GizmoShader;
     std::shared_ptr<Mesh> m_SphereMesh;
+
+    std::shared_ptr<Shader> m_ShadowDepthShader;
+    std::unique_ptr<ShadowMap> m_ShadowMap;
 };
