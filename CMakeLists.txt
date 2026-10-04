@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 
-# 1. Fetch GLFW
+# Fetch GLFW
 FetchContent_Declare(
         glfw
         GIT_REPOSITORY https://github.com/glfw/glfw.git
@@ -14,7 +14,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(glfw)
 
-# 2. Fetch GLM
+# Fetch GLM
 FetchContent_Declare(
         glm
         GIT_REPOSITORY https://github.com/g-truc/glm.git
@@ -22,7 +22,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(glm)
 
-# 3. Fetch stb
+# Fetch stb
 FetchContent_Declare(
         stb
         GIT_REPOSITORY https://github.com/nothings/stb.git
@@ -30,7 +30,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(stb)
 
-# 4. Fetch Assimp
+# Fetch Assimp
 FetchContent_Declare(
         assimp
         GIT_REPOSITORY https://github.com/assimp/assimp.git
@@ -41,7 +41,7 @@ set(ASSIMP_INJECT_DEBUG_POSTFIX OFF CACHE BOOL "" FORCE)
 set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(assimp)
 
-# 5. Fetch Dear ImGui
+# Fetch Dear ImGui
 FetchContent_Declare(
         imgui
         URL https://github.com/ocornut/imgui/archive/refs/tags/v1.91.5-docking.zip
@@ -87,15 +87,24 @@ target_include_directories(RealEngine PRIVATE
 # Link Libraries
 target_link_libraries(RealEngine PRIVATE glfw glm::glm assimp imgui)
 
-# Post-build asset copying
-add_custom_command(TARGET RealEngine POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_CURRENT_SOURCE_DIR}/RealEngine/Renderer/Shaders
-        $<TARGET_FILE_DIR:RealEngine>/Shaders
-)
-
-add_custom_command(TARGET RealEngine POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
+add_custom_target(CopyContent ALL
+        COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         ${CMAKE_CURRENT_SOURCE_DIR}/Content
         $<TARGET_FILE_DIR:RealEngine>/Content
+)
+add_dependencies(RealEngine CopyContent)
+
+# Tests: console app with ECS only, no OpenGL or window
+file(GLOB TEST_SOURCES CONFIGURE_DEPENDS
+        "Tests/*.cpp"
+        "Tests/*.h"
+        "RealEngine/ECS/*.cpp"
+        "RealEngine/ECS/*.h"
+)
+
+add_executable(ECSTests ${TEST_SOURCES})
+
+target_include_directories(ECSTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/RealEngine
+        ${CMAKE_CURRENT_SOURCE_DIR}/Tests
 )

@@ -1,6 +1,6 @@
 ﻿#include "Engine.h"
 #include "Core/InputSystem.h"
-#include "Utils/FileSystem.h"
+#include "Core/Utils/FileSystem.h"
 #include "Renderer/Core/ModelLoader.h"
 #include "Renderer/Core/Primitives.h"
 #include <iostream>
@@ -24,11 +24,16 @@ void Engine::Shutdown()
     m_SceneRoot.reset();
     m_CubeObject.reset();
     m_Camera.reset();
+    
     m_DefaultShader.reset();
     m_GizmoShader.reset();
     m_SphereMesh.reset();
     m_ShadowDepthShader.reset();
     m_ShadowMap.reset();
+    
+    m_UnitMesh.reset();
+    m_UnitMaterial.reset();
+    
     m_ImGuiLayer.Shutdown();
 
     m_Window.Destroy();

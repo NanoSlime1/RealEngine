@@ -7,6 +7,8 @@
 
 #include "Core/Camera.h"
 #include "Core/Window.h"
+#include "ECS/EntityManager.h"
+#include "Scene/Components.h"
 #include "Editor/ImGuiLayer.h"
 #include "Editor/Panels/DebugPanel.h"
 #include "Editor/Panels/HierarchyPanel.h"
@@ -66,4 +68,9 @@ private:
 
     std::shared_ptr<Shader> m_ShadowDepthShader;
     std::unique_ptr<ShadowMap> m_ShadowMap;
+    
+    std::shared_ptr<Mesh> m_UnitMesh;
+    std::shared_ptr<Material> m_UnitMaterial;
+    
+    ECS::EntityManager m_EntityManager;
 };

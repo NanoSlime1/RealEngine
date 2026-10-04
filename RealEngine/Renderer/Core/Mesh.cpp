@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <memory>
 
-#include "Utils/RenderConstants.h"
+#include "Renderer/Utils/RenderConstants.h"
 #include "Renderer/Buffers/IndexBuffer.h"
 
 Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
