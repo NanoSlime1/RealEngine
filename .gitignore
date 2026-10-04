@@ -16,3 +16,6 @@ cmake-build-*/
 *.ilk
 *.lib
 *.exp
+
+# Rider settings
+*.DotSettings.user
