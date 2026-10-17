@@ -22,6 +22,7 @@ public:
     void Bind() const;
 
     std::shared_ptr<Shader> GetShader() const { return m_Shader; }
+    void SetShader(std::shared_ptr<Shader> shader) { m_Shader = shader; }
 
 private:
     struct TextureSlot

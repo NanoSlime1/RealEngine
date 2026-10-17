@@ -3,7 +3,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-// Defines several possible options for camera movement
 enum class CameraMovement
 {
     FORWARD,
@@ -39,8 +38,7 @@ public:
     float MovementSpeed;
     float MouseSensitivity;
     float Fov;
-
-    // Constructor with vectors
+    
     Camera(glm::vec3 position = glm::vec3(0.0f, 0.0f, 3.0f), 
            glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f), 
            float yaw = YAW, 
@@ -48,22 +46,16 @@ public:
 
     // Returns the view matrix calculated using Euler Angles and the LookAt Matrix
     glm::mat4 GetViewMatrix() const;
-
-    // Returns the projection matrix
     glm::mat4 GetProjectionMatrix(float aspectRatio, float nearPlane = 0.1f, float farPlane = 100.0f) const;
-
-    // Processes input received from any keyboard-like input system
+    
     void ProcessKeyboard(CameraMovement direction, float deltaTime);
-
-    // Processes input received from a mouse input system
     void ProcessMouseMovement(float xoffset, float yoffset, bool constrainPitch = true);
 
-    // Processes input received from a mouse scroll-wheel event
+    // Scroll changes the movement speed
     void ProcessMouseScroll(float yoffset);
     
     void Update(float deltaTime);
 
 private:
-    // Calculates the front vector from the Camera's (updated) Euler Angles
-    void updateCameraVectors();
+    void UpdateCameraVectors();
 };

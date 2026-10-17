@@ -30,7 +30,11 @@ void Engine::Shutdown()
     m_SphereMesh.reset();
     m_ShadowDepthShader.reset();
     m_ShadowMap.reset();
-    
+
+    m_InstancedShader.reset();
+    m_ShadowDepthInstancedShader.reset();
+    m_InstanceBuffer.reset();
+
     m_UnitMesh.reset();
     m_UnitMaterial.reset();
     
@@ -71,6 +75,17 @@ bool Engine::Initialize()
     );
     m_ShadowMap = std::make_unique<ShadowMap>(2048);
 
+    m_InstancedShader = std::make_shared<Shader>(
+        FileSystem::GetShaderPath("instanced.vert").c_str(),
+        FileSystem::GetShaderPath("default.frag").c_str()
+    );
+
+    m_ShadowDepthInstancedShader = std::make_shared<Shader>(
+        FileSystem::GetShaderPath("shadow_depth_instanced.vert").c_str(),
+        FileSystem::GetShaderPath("shadow_depth.frag").c_str()
+    );
+    m_InstanceBuffer = std::make_unique<ShaderStorageBuffer>();
+
     m_SceneRoot = std::make_shared<GameObject>("Scene");
 
     m_CubeObject = ModelLoader::LoadModel("Content/Models/Backpack/backpack.obj", m_DefaultShader);
@@ -96,6 +111,37 @@ bool Engine::Initialize()
     floor->SetMaterial(floorMaterial);
     floor->transform.Position.y = -1.75f; // bottom of the backpack model
     m_SceneRoot->AddChild(floor);
+    
+    if (m_CubeObject && !m_CubeObject->GetChildren().empty())
+    {
+        const std::shared_ptr<GameObject>& backpack = m_CubeObject->GetChildren()[0];
+        m_UnitMesh = backpack->GetMesh();
+        
+        m_UnitMaterial = std::make_shared<Material>(*backpack->GetMaterial());
+        m_UnitMaterial->SetShader(m_InstancedShader);
+    }
+
+    if (m_UnitMesh && m_UnitMaterial)
+    {
+        float spacing = 1.5f;
+        float scale = 0.3f;
+        for (int x = 0; x < 30; ++x)
+        {
+            for (int z = 0; z < 30; ++z)
+            {
+                ECS::Entity unit = m_EntityManager.CreateEntity();
+
+                Transform unitTransform;
+                
+                unitTransform.Position = glm::vec3(x * spacing, -1.75f + 1.75f * scale, z * spacing);
+                unitTransform.Scale = glm::vec3(scale);
+
+                m_EntityManager.AddComponent<Transform>(unit, unitTransform);
+                m_EntityManager.AddComponent<MeshRenderer>(unit, { m_UnitMesh.get(), m_UnitMaterial.get() });
+                m_EntityManager.AddComponent<Velocity>(unit, { glm::vec3(0.0f, 0.0f, 1.0f) });
+            }
+        }
+    }
 
     m_IsRunning = true;
     return true;
@@ -146,14 +192,27 @@ void Engine::Update(float deltaTime)
     {
         m_Camera->Update(deltaTime);
     }
+    
+    m_EntityManager.ForEach<Transform, Velocity>([&](Transform& transform, Velocity& velocity)
+    {
+        transform.Position += velocity.Value * deltaTime;
+    });
 }
 
 void Engine::Render()
 {
-    // A zero vector from the UI can't be normalized
     glm::vec3 lightDirection = glm::length(m_Sun.Direction) > 0.0001f
         ? glm::normalize(m_Sun.Direction)
         : glm::vec3(0.0f, -1.0f, 0.0f);
+    
+    m_InstanceMatrices.clear();
+    m_EntityManager.ForEach<Transform, MeshRenderer>([&](Transform& transform, MeshRenderer& renderer)
+    {
+        m_InstanceMatrices.push_back(transform.GetModelMatrix());
+    });
+    
+    m_InstanceBuffer->SetData(m_InstanceMatrices.data(), m_InstanceMatrices.size() * sizeof(glm::mat4));
+    m_InstanceBuffer->Bind(0);
 
     // Shadow pass
     glm::mat4 lightSpaceMatrix = ComputeLightSpaceMatrix(lightDirection);
@@ -167,22 +226,35 @@ void Engine::Render()
     glm::mat4 view = m_Camera->GetViewMatrix();
     glm::mat4 projection = m_Camera->GetProjectionMatrix(m_Window.GetAspectRatio());
     
-    m_DefaultShader->Use();
-
     // Slots 0-2 are used by material textures
     constexpr unsigned int shadowMapSlot = 3;
     m_ShadowMap->BindTexture(shadowMapSlot);
-    m_DefaultShader->SetInt("u_ShadowMap", shadowMapSlot);
-    m_DefaultShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
 
-    m_DefaultShader->SetVec3("u_LightDirection", lightDirection);
-    m_DefaultShader->SetVec3("u_LightColor", m_Sun.Color * m_Sun.Intensity);
+    // Both shaders use default.frag, so both need the same lighting uniforms
+    for (Shader* shader : { m_DefaultShader.get(), m_InstancedShader.get() })
+    {
+        shader->Use();
+        shader->SetInt("u_ShadowMap", shadowMapSlot);
+        shader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
 
-    m_DefaultShader->SetVec3("u_PointLightPosition", m_PointLight.Position);
-    m_DefaultShader->SetVec3("u_PointLightColor", m_PointLight.Color * m_PointLight.Intensity);
-    m_DefaultShader->SetFloat("u_PointLightRadius", glm::max(m_PointLight.Radius, 0.001f));
-    
+        shader->SetVec3("u_LightDirection", lightDirection);
+        shader->SetVec3("u_LightColor", m_Sun.Color * m_Sun.Intensity);
+
+        shader->SetVec3("u_PointLightPosition", m_PointLight.Position);
+        shader->SetVec3("u_PointLightColor", m_PointLight.Color * m_PointLight.Intensity);
+        shader->SetFloat("u_PointLightRadius", glm::max(m_PointLight.Radius, 0.001f));
+    }
+
     m_SceneRoot->Draw(view, projection);
+
+    const unsigned int instanceCount = static_cast<unsigned int>(m_InstanceMatrices.size());
+    if (instanceCount > 0)
+    {
+        m_UnitMaterial->Bind();
+        m_InstancedShader->SetMat4("u_ViewProjection", projection * view);
+        m_InstancedShader->SetVec3("u_ViewPos", m_Camera->Position);
+        m_UnitMesh->DrawInstanced(instanceCount);
+    }
 
     RenderGizmos(projection * view);
 }
@@ -192,6 +264,14 @@ void Engine::RenderShadowMap(const glm::mat4& lightSpaceMatrix)
     m_ShadowMap->BeginRender();
     m_ShadowDepthShader->Use();
     m_SceneRoot->DrawDepth(*m_ShadowDepthShader, lightSpaceMatrix);
+    
+    if (!m_InstanceMatrices.empty())
+    {
+        m_ShadowDepthInstancedShader->Use();
+        m_ShadowDepthInstancedShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
+        m_UnitMesh->DrawInstanced(static_cast<unsigned int>(m_InstanceMatrices.size()));
+    }
+
     m_ShadowMap->EndRender();
 }
 

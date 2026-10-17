@@ -31,3 +31,14 @@ void Mesh::Draw() const
         glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_IndexCount), GL_UNSIGNED_INT, nullptr);
     }
 }
+
+void Mesh::DrawInstanced(unsigned int instanceCount) const
+{
+    m_VAO.Bind();
+    
+    if (m_EBO)
+    {
+        m_EBO->Bind();
+        glDrawElementsInstanced(GL_TRIANGLES, m_IndexCount, GL_UNSIGNED_INT, nullptr, instanceCount);
+    }
+}

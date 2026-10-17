@@ -2,6 +2,7 @@
 
 #include <string>
 #include <memory>
+#include <vector>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
@@ -16,6 +17,7 @@
 #include "Scene/GameObject.h"
 #include "Scene/DirectionalLight.h"
 #include "Scene/PointLight.h"
+#include "Renderer/Buffers/ShaderStorageBuffer.h"
 #include "Renderer/Core/Mesh.h"
 #include "Renderer/Core/ShadowMap.h"
 #include "Renderer/Core/Texture.h"
@@ -68,7 +70,13 @@ private:
 
     std::shared_ptr<Shader> m_ShadowDepthShader;
     std::unique_ptr<ShadowMap> m_ShadowMap;
+
+    std::shared_ptr<Shader> m_InstancedShader;
+    std::shared_ptr<Shader> m_ShadowDepthInstancedShader;
+    std::unique_ptr<ShaderStorageBuffer> m_InstanceBuffer;
     
+    std::vector<glm::mat4> m_InstanceMatrices;
+
     std::shared_ptr<Mesh> m_UnitMesh;
     std::shared_ptr<Material> m_UnitMaterial;
     

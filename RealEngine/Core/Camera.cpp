@@ -1,5 +1,6 @@
 ﻿#include "Camera.h"
 #include "InputSystem.h"
+#include <cmath>
 
 Camera::Camera(glm::vec3 position, glm::vec3 up, float yaw, float pitch)
     : Front(glm::vec3(0.0f, 0.0f, -1.0f)),
@@ -11,7 +12,7 @@ Camera::Camera(glm::vec3 position, glm::vec3 up, float yaw, float pitch)
       Yaw(yaw),
       Pitch(pitch)
 {
-    updateCameraVectors();
+    UpdateCameraVectors();
 }
 
 glm::mat4 Camera::GetViewMatrix() const
@@ -60,16 +61,17 @@ void Camera::ProcessMouseMovement(float xoffset, float yoffset, bool constrainPi
     }
 
     // Update Front, Right and Up Vectors using the updated Euler angles
-    updateCameraVectors();
+    UpdateCameraVectors();
 }
 
 void Camera::ProcessMouseScroll(float yoffset)
 {
-    Fov -= yoffset;
-    if (Fov < 1.0f)
-        Fov = 1.0f;
-    if (Fov > 90.0f)
-        Fov = 90.0f;
+    constexpr float speedStep = 1.25f;
+    constexpr float minSpeed = 0.1f;
+    constexpr float maxSpeed = 100.0f;
+
+    MovementSpeed *= std::pow(speedStep, yoffset);
+    MovementSpeed = glm::clamp(MovementSpeed, minSpeed, maxSpeed);
 }
 
 void Camera::Update(float deltaTime)
@@ -104,7 +106,7 @@ void Camera::Update(float deltaTime)
     }
 }
 
-void Camera::updateCameraVectors()
+void Camera::UpdateCameraVectors()
 {
     // Calculate the new Front vector
     glm::vec3 front;
@@ -113,7 +115,7 @@ void Camera::updateCameraVectors()
     front.z = sin(glm::radians(Yaw)) * cos(glm::radians(Pitch));
     Front = glm::normalize(front);
     
-    // Also re-calculate the Right and Up vector
-    Right = glm::normalize(glm::cross(Front, WorldUp));  // Normalize the vectors, because their length gets closer to 0 the more you look up or down which results in slower movement.
+    // Normalize the vectors, because their length gets closer to 0 the more you look up or down which results in slower movement.
+    Right = glm::normalize(glm::cross(Front, WorldUp));  
     Up    = glm::normalize(glm::cross(Right, Front));
 }

@@ -7,7 +7,7 @@ namespace
     // File signature: the bytes "RMDL" read as a little-endian uint32
     constexpr uint32_t CacheMagic = 0x4C444D52;
     
-    constexpr uint32_t CacheVersion = 4;
+    constexpr uint32_t CacheVersion = 5;
 
     void WriteString(std::ofstream& out, const std::string& value)
     {
@@ -89,12 +89,12 @@ bool ModelCache::Load(const std::string& cachePath, std::vector<MeshData>& outMe
         return false;
     }
 
-    // 1. Read total mesh count
+    // Read total mesh count
     uint32_t meshCount = 0;
     in.read(reinterpret_cast<char*>(&meshCount), sizeof(meshCount));
     outMeshes.resize(meshCount);
 
-    // 2. Read each mesh data
+    // Read each mesh data
     for (uint32_t i = 0; i < meshCount; i++)
     {
         ReadString(in, outMeshes[i].Name);

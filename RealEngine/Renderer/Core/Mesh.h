@@ -27,6 +27,7 @@ public:
     ~Mesh() = default;
 
     void Draw() const;
+    void DrawInstanced(unsigned int instanceCount) const;
 
 private:
     VertexArray m_VAO;

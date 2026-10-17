@@ -21,11 +21,13 @@ std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, 
         return BuildModel(cachedMeshes, directory, defaultShader);
     }
 
-    // Fallback: Parse via Assimp
+    // Parse via Assimp
     Assimp::Importer importer;
     const aiScene* scene = importer.ReadFile(
         filePath,
         aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals
+        //Fix: Shared vertices let the GPU vertex cache skip repeated vertex shader runs
+        | aiProcess_JoinIdenticalVertices | aiProcess_ImproveCacheLocality
     );
 
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
@@ -53,8 +55,7 @@ std::shared_ptr<GameObject> ModelLoader::BuildModel(
         std::vector<Vertex> Vertices;
         std::vector<unsigned int> Indices;
     };
-
-    // Meshes can only be merged if all their textures match
+    
     using TextureSet = std::tuple<std::string, std::string, std::string>; // diffuse, specular, normal
     std::map<TextureSet, MergedMesh> meshesByTexture;
 

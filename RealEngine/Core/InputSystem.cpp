@@ -44,6 +44,12 @@ void InputSystem::SetCursorCaptured(bool captured)
 
     glfwSetInputMode(s_Window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
 
+    // Raw input skips Windows mouse acceleration
+    if (glfwRawMouseMotionSupported())
+    {
+        glfwSetInputMode(s_Window, GLFW_RAW_MOUSE_MOTION, captured ? GLFW_TRUE : GLFW_FALSE);
+    }
+
     // Switching the mode warps the cursor, ignore that jump
     s_FirstMouseInput = true;
     s_MouseOffsetX = 0.0f;
@@ -69,9 +75,9 @@ void InputSystem::MousePositionCallback(GLFWwindow* window, double xpos, double 
         s_MouseY = y;
         s_FirstMouseInput = false;
     }
-
-    s_MouseOffsetX = x - s_MouseX;
-    s_MouseOffsetY = s_MouseY - y; // Reversed since Y-coordinates go from bottom to top
+    
+    s_MouseOffsetX += x - s_MouseX;
+    s_MouseOffsetY += s_MouseY - y; // Reversed since Y-coordinates go from bottom to top
 
     s_MouseX = x;
     s_MouseY = y;
@@ -79,5 +85,5 @@ void InputSystem::MousePositionCallback(GLFWwindow* window, double xpos, double 
 
 void InputSystem::ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
 {
-    s_ScrollOffset = static_cast<float>(yoffset);
+    s_ScrollOffset += static_cast<float>(yoffset);
 }
