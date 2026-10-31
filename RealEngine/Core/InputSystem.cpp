@@ -56,6 +56,21 @@ void InputSystem::SetCursorCaptured(bool captured)
     s_MouseOffsetY = 0.0f;
 }
 
+float InputSystem::GetAxis(int negativeKey, int positiveKey)
+{
+    float value = 0.0f;
+    if (IsKeyPressed(negativeKey))
+    {
+        value -= 1.0f;
+    }
+    
+    if (IsKeyPressed(positiveKey))
+    {
+        value += 1.0f;
+    }
+    return value;
+}
+
 void InputSystem::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)

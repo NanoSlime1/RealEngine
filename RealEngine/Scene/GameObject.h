@@ -11,7 +11,7 @@ class GameObject
 {
 public:
     GameObject(const std::string& name = "GameObject");
-    ~GameObject() = default;
+    virtual ~GameObject() = default;
 
     const std::string& GetName() const { return m_Name; }
     void SetName(const std::string& name) { m_Name = name; }
@@ -27,7 +27,10 @@ public:
 
     void AddChild(std::shared_ptr<GameObject> child);
     const std::vector<std::shared_ptr<GameObject>>& GetChildren() const { return m_Children; }
-    
+
+    // Called every frame, like AActor::Tick. Overrides should call GameObject::Update to update children
+    virtual void Update(float deltaTime);
+
     void Draw(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& parentMatrix = glm::mat4(1.0f)) const;
 
     // For the shadow pass

@@ -13,6 +13,17 @@ void GameObject::AddChild(std::shared_ptr<GameObject> child)
     }
 }
 
+void GameObject::Update(float deltaTime)
+{
+    for (const auto& child : m_Children)
+    {
+        if (child)
+        {
+            child->Update(deltaTime);
+        }
+    }
+}
+
 void GameObject::Draw(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& parentMatrix) const
 {
     glm::mat4 currentMatrix = parentMatrix * transform.GetModelMatrix();

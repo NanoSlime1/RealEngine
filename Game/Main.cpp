@@ -1,11 +1,12 @@
 #include <iostream>
 
+#include "SurvivorsGame.h"
 #include "Core/Engine.h"
 
 int main()
 {
     WindowSettings windowSettings;
-    windowSettings.Title = "Real Engine 3D";
+    windowSettings.Title = "Game";
     windowSettings.Width = 1280;
     windowSettings.Height = 720;
 
@@ -13,6 +14,8 @@ int main()
 
     if (engine.Initialize())
     {
+        engine.SetGame(std::make_unique<SurvivorsGame>());
+        
         engine.Run();
     }
 

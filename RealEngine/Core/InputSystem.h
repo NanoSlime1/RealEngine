@@ -22,6 +22,9 @@ public:
     static float GetMouseOffsetX() { return s_MouseOffsetX; }
     static float GetMouseOffsetY() { return s_MouseOffsetY; }
     static float GetScrollOffset() { return s_ScrollOffset; }
+    
+    // Returns -1, 0 or 1
+    static float GetAxis(int negativeKey, int positiveKey);
 
 private:
     // GLFW Callbacks

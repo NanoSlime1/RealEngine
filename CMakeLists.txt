@@ -69,14 +69,14 @@ file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
         "RealEngine/*.h"
 )
 
-# Executable target
-add_executable(RealEngine
+# Engine is a static library, the game links to it
+add_library(RealEngine STATIC
         ${ENGINE_SOURCES}
         ThirdParty/glad/src/glad.c
 )
 
-# Includes
-target_include_directories(RealEngine PRIVATE
+# PUBLIC so the game sees engine headers and everything they include
+target_include_directories(RealEngine PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/RealEngine
         ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/glad/include
         ${stb_SOURCE_DIR}
@@ -84,15 +84,28 @@ target_include_directories(RealEngine PRIVATE
         ${assimp_BINARY_DIR}/include
 )
 
-# Link Libraries
-target_link_libraries(RealEngine PRIVATE glfw glm::glm assimp imgui)
+target_link_libraries(RealEngine PUBLIC glfw glm::glm assimp imgui)
+
+# Game executable
+file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS
+        "Game/*.cpp"
+        "Game/*.h"
+)
+
+add_executable(Game ${GAME_SOURCES})
+
+target_include_directories(Game PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Game
+)
+
+target_link_libraries(Game PRIVATE RealEngine)
 
 add_custom_target(CopyContent ALL
         COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         ${CMAKE_CURRENT_SOURCE_DIR}/Content
-        $<TARGET_FILE_DIR:RealEngine>/Content
+        $<TARGET_FILE_DIR:Game>/Content
 )
-add_dependencies(RealEngine CopyContent)
+add_dependencies(Game CopyContent)
 
 # Tests: console app with ECS only, no OpenGL or window
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS
