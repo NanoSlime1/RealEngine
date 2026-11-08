@@ -21,6 +21,9 @@ namespace ECS
         void DestroyEntity(Entity entity);
         bool IsAlive(Entity entity) const;
         
+        const std::vector<std::unique_ptr<Archetype>>& GetArchetypes() const { return m_Archetypes; }
+        uint32_t GetAliveEntityCount() const;
+        
         template <typename T>
         T& AddComponent(Entity entity, const T& component = T{});
         

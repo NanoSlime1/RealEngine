@@ -7,7 +7,8 @@
 
 void DebugPanel::Draw(DirectionalLight& sun, PointLight& pointLight)
 {
-    ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
+    const ImVec2 origin = ImGui::GetMainViewport()->Pos;
+    ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(340.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Debug");
 

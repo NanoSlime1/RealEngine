@@ -6,7 +6,8 @@
 
 void HierarchyPanel::Draw(const std::shared_ptr<GameObject>& root)
 {
-    ImGui::SetNextWindowPos(ImVec2(10.0f, 300.0f), ImGuiCond_FirstUseEver);
+    const ImVec2 origin = ImGui::GetMainViewport()->Pos;
+    ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 300.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(340.0f, 250.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Hierarchy");
 

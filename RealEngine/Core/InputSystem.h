@@ -2,6 +2,7 @@
 
 #include <GLFW/glfw3.h>
 #include <unordered_map>
+#include <unordered_set>
 
 class InputSystem
 {
@@ -12,6 +13,9 @@ public:
     // Keyboard queries
     static bool IsKeyPressed(int keyCode);
     static bool IsKeyReleased(int keyCode);
+    
+    // True only in the frame the key went down
+    static bool IsKeyJustPressed(int keyCode);
 
     // Mouse queries
     static bool IsMouseButtonPressed(int button);
@@ -42,4 +46,6 @@ private:
     static inline float s_ScrollOffset = 0.0f;
     
     static inline bool s_FirstMouseInput = true;
+
+    static inline std::unordered_set<int> s_JustPressedKeys;
 };

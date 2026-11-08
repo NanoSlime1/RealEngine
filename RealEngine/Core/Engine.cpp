@@ -67,7 +67,7 @@ void Engine::Run()
         }
         m_SceneRoot->Update(deltaTime);
 
-        m_Editor.Draw(m_SceneRoot, m_Sun, m_PointLight);
+        m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
 
         m_Renderer->Render(m_Editor.GetCamera(), m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
         m_Editor.EndFrame();

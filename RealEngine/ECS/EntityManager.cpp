@@ -55,7 +55,12 @@ namespace ECS
             && m_Records[entity.Index].Owner != nullptr
             && m_Records[entity.Index].Generation == entity.Generation;
     }
-    
+
+    uint32_t EntityManager::GetAliveEntityCount() const
+    {
+        return static_cast<uint32_t>(m_Records.size() - m_DestroyedEntityIndices.size());
+    }
+
     EntityManager::EntityRecord& EntityManager::GetRecord(Entity entity)
     {
         assert(IsAlive(entity));

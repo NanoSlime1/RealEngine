@@ -16,6 +16,12 @@ void InputSystem::Update()
     s_MouseOffsetX = 0.0f;
     s_MouseOffsetY = 0.0f;
     s_ScrollOffset = 0.0f;
+    s_JustPressedKeys.clear();
+}
+
+bool InputSystem::IsKeyJustPressed(int keyCode)
+{
+    return s_JustPressedKeys.contains(keyCode);
 }
 
 bool InputSystem::IsKeyPressed(int keyCode)
@@ -73,6 +79,12 @@ float InputSystem::GetAxis(int negativeKey, int positiveKey)
 
 void InputSystem::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
+    // GLFW_REPEAT is ignored, holding a key shouldn't trigger it again
+    if (action == GLFW_PRESS)
+    {
+        s_JustPressedKeys.insert(key);
+    }
+
     if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
     {
         glfwSetWindowShouldClose(window, true);
