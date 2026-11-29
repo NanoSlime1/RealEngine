@@ -1,6 +1,7 @@
 #pragma once
 
 class Engine;
+class Camera;
 class Renderer;
 class GameObject;
 
@@ -22,6 +23,8 @@ public:
     Renderer& GetRenderer();
     GameObject& GetSceneRoot();
     ECS::EntityManager& GetEntityManager();
+    void SetGameCamera(Camera* camera);
+    bool IsEditorCameraActive();
 
 private:
     friend class Engine;

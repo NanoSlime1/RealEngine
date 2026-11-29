@@ -17,3 +17,13 @@ ECS::EntityManager& Game::GetEntityManager()
 {
     return GetEngine().GetEntityManager();
 }
+
+void Game::SetGameCamera(Camera* camera)
+{
+    GetEngine().SetGameCamera(camera);
+}
+
+bool Game::IsEditorCameraActive()
+{
+    return GetEngine().IsEditorCameraActive();
+}

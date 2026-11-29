@@ -51,7 +51,7 @@ void Camera::ProcessMouseMovement(float xoffset, float yoffset, bool constrainPi
     Yaw   += xoffset;
     Pitch += yoffset;
 
-    // Make sure that when pitch is out of bounds, screen doesn't get flipped
+    // Stop at 89 so the view doesn't flip
     if (constrainPitch)
     {
         if (Pitch > 89.0f)
@@ -60,8 +60,31 @@ void Camera::ProcessMouseMovement(float xoffset, float yoffset, bool constrainPi
             Pitch = -89.0f;
     }
 
-    // Update Front, Right and Up Vectors using the updated Euler angles
     UpdateCameraVectors();
+}
+
+void Camera::SetRotation(float yaw, float pitch)
+{
+    Yaw = yaw;
+    Pitch = pitch;
+    UpdateCameraVectors();
+}
+
+void Camera::ScreenPointToRay(float screenX, float screenY, float screenWidth, float screenHeight,
+                              glm::vec3& outOrigin, glm::vec3& outDirection) const
+{
+    float ndcX = 2.0f * screenX / screenWidth - 1.0f;
+    float ndcY = 1.0f - 2.0f * screenY / screenHeight;
+
+    glm::mat4 inverseViewProjection = glm::inverse(GetProjectionMatrix(screenWidth / screenHeight) * GetViewMatrix());
+    
+    glm::vec4 nearPoint = inverseViewProjection * glm::vec4(ndcX, ndcY, -1.0f, 1.0f);
+    glm::vec4 farPoint = inverseViewProjection * glm::vec4(ndcX, ndcY, 1.0f, 1.0f);
+    nearPoint /= nearPoint.w;
+    farPoint /= farPoint.w;
+
+    outOrigin = glm::vec3(nearPoint);
+    outDirection = glm::normalize(glm::vec3(farPoint - nearPoint));
 }
 
 void Camera::ProcessMouseScroll(float yoffset)
@@ -76,7 +99,6 @@ void Camera::ProcessMouseScroll(float yoffset)
 
 void Camera::Update(float deltaTime)
 {
-    // Keyboard processing
     if (InputSystem::IsKeyPressed(GLFW_KEY_W))
         ProcessKeyboard(CameraMovement::FORWARD, deltaTime);
     if (InputSystem::IsKeyPressed(GLFW_KEY_S))
@@ -90,7 +112,6 @@ void Camera::Update(float deltaTime)
     if (InputSystem::IsKeyPressed(GLFW_KEY_LEFT_SHIFT))
         ProcessKeyboard(CameraMovement::DOWN, deltaTime);
 
-    // Mouse processing
     float mouseOffsetX = InputSystem::GetMouseOffsetX();
     float mouseOffsetY = InputSystem::GetMouseOffsetY();
     if (mouseOffsetX != 0.0f || mouseOffsetY != 0.0f)
@@ -98,7 +119,6 @@ void Camera::Update(float deltaTime)
         ProcessMouseMovement(mouseOffsetX, mouseOffsetY);
     }
 
-    // Scroll processing
     float scrollOffset = InputSystem::GetScrollOffset();
     if (scrollOffset != 0.0f)
     {
@@ -108,14 +128,12 @@ void Camera::Update(float deltaTime)
 
 void Camera::UpdateCameraVectors()
 {
-    // Calculate the new Front vector
     glm::vec3 front;
     front.x = cos(glm::radians(Yaw)) * cos(glm::radians(Pitch));
     front.y = sin(glm::radians(Pitch));
     front.z = sin(glm::radians(Yaw)) * cos(glm::radians(Pitch));
     Front = glm::normalize(front);
     
-    // Normalize the vectors, because their length gets closer to 0 the more you look up or down which results in slower movement.
     Right = glm::normalize(glm::cross(Front, WorldUp));  
     Up    = glm::normalize(glm::cross(Right, Front));
 }

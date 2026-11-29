@@ -13,7 +13,6 @@ enum class CameraMovement
     DOWN
 };
 
-// Default camera values
 constexpr float YAW          = -90.0f;
 constexpr float PITCH        =  0.0f;
 constexpr float SPEED        =  2.5f;
@@ -23,18 +22,15 @@ constexpr float FOV          =  45.0f;
 class Camera
 {
 public:
-    // Camera Attributes
     glm::vec3 Position;
     glm::vec3 Front;
     glm::vec3 Up;
     glm::vec3 Right;
     glm::vec3 WorldUp;
 
-    // Euler Angles
     float Yaw;
     float Pitch;
 
-    // Camera options
     float MovementSpeed;
     float MouseSensitivity;
     float Fov;
@@ -44,12 +40,16 @@ public:
            float yaw = YAW, 
            float pitch = PITCH);
 
-    // Returns the view matrix calculated using Euler Angles and the LookAt Matrix
     glm::mat4 GetViewMatrix() const;
     glm::mat4 GetProjectionMatrix(float aspectRatio, float nearPlane = 0.1f, float farPlane = 100.0f) const;
     
     void ProcessKeyboard(CameraMovement direction, float deltaTime);
     void ProcessMouseMovement(float xoffset, float yoffset, bool constrainPitch = true);
+    void SetRotation(float yaw, float pitch);
+
+    // Ray from the camera through a screen point
+    void ScreenPointToRay(float screenX, float screenY, float screenWidth, float screenHeight,
+                          glm::vec3& outOrigin, glm::vec3& outDirection) const;
 
     // Scroll changes the movement speed
     void ProcessMouseScroll(float yoffset);

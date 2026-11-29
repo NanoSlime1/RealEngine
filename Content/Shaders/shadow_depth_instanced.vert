@@ -8,8 +8,10 @@ layout(std430, binding = 0) readonly buffer Instances
 };
 
 uniform mat4 u_LightSpaceMatrix;
+// Start of this batch in Models
+uniform int u_InstanceOffset;
 
 void main()
 {
-    gl_Position = u_LightSpaceMatrix * Models[gl_InstanceID] * vec4(aPos, 1.0);
+    gl_Position = u_LightSpaceMatrix * Models[u_InstanceOffset + gl_InstanceID] * vec4(aPos, 1.0);
 }

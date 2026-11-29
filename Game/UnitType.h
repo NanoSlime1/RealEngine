@@ -7,7 +7,8 @@
 
 enum class UnitTypeId
 {
-    Sphere,
+    Zombie,
+    Bullet,
     Count
 };
 

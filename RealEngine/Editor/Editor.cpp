@@ -19,15 +19,22 @@ void Editor::BeginFrame()
     m_ImGuiLayer.BeginFrame();
 }
 
-void Editor::Update(float deltaTime)
+void Editor::Update(float deltaTime, bool canFlyCamera)
 {
     if (InputSystem::IsKeyJustPressed(GLFW_KEY_F1))
     {
         m_IsVisible = !m_IsVisible;
     }
 
+    // Like in UE: free camera
+    if (InputSystem::IsKeyJustPressed(GLFW_KEY_F8))
+    {
+        m_UseEditorCamera = !m_UseEditorCamera;
+    }
+
     // Hold RMB to fly the camera, like in UE
-    bool wantsCameraControl = InputSystem::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT)
+    bool wantsCameraControl = canFlyCamera
+        && InputSystem::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT)
         && (m_IsCameraControlled || !m_ImGuiLayer.WantsMouse());
 
     if (wantsCameraControl != m_IsCameraControlled)
@@ -71,6 +78,19 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
     {
         m_EcsPanel.Draw(entityManager);
     }
+
+    for (CustomPanel& panel : m_CustomPanels)
+    {
+        if (panel.IsVisible)
+        {
+            panel.Draw();
+        }
+    }
+}
+
+void Editor::AddPanel(const std::string& name, std::function<void()> draw)
+{
+    m_CustomPanels.push_back({ name, std::move(draw), true });
 }
 
 void Editor::DrawShowEditorButton()
@@ -104,8 +124,19 @@ void Editor::DrawMenuBar()
             ImGui::MenuItem("Hierarchy", nullptr, &m_ShowHierarchy);
             ImGui::MenuItem("Inspector", nullptr, &m_ShowInspector);
             ImGui::MenuItem("ECS", nullptr, &m_ShowEcs);
+
+            if (!m_CustomPanels.empty())
+            {
+                ImGui::Separator();
+                for (CustomPanel& panel : m_CustomPanels)
+                {
+                    ImGui::MenuItem(panel.Name.c_str(), nullptr, &panel.IsVisible);
+                }
+            }
+
             ImGui::Separator();
             ImGui::MenuItem("Show editor", "F1", &m_IsVisible);
+            ImGui::MenuItem("Editor camera", "F8", &m_UseEditorCamera);
             ImGui::EndMenu();
         }
         ImGui::EndMainMenuBar();

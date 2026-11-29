@@ -74,31 +74,76 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
         shader->SetVec3("u_PointLightPosition", pointLight.Position);
         shader->SetVec3("u_PointLightColor", pointLight.Color * pointLight.Intensity);
         shader->SetFloat("u_PointLightRadius", glm::max(pointLight.Radius, 0.001f));
+
+        shader->SetInt("u_DynamicLightCount", static_cast<int>(m_DynamicLights.size()));
+        for (int i = 0; i < static_cast<int>(m_DynamicLights.size()); ++i)
+        {
+            const PointLight& light = m_DynamicLights[i];
+            std::string index = "[" + std::to_string(i) + "]";
+            shader->SetVec3("u_DynamicLightPositions" + index, light.Position);
+            shader->SetVec3("u_DynamicLightColors" + index, light.Color * light.Intensity);
+            shader->SetFloat("u_DynamicLightRadii" + index, glm::max(light.Radius, 0.001f));
+        }
     }
 
     sceneRoot.Draw(view, projection);
 
-    const unsigned int instanceCount = static_cast<unsigned int>(m_InstanceMatrices.size());
-    if (instanceCount > 0)
+    for (const InstanceBatch& batch : m_Batches)
     {
-        m_InstanceMaterial->Bind();
-        m_InstancedShader->SetMat4("u_ViewProjection", projection * view);
-        m_InstancedShader->SetVec3("u_ViewPos", camera.Position);
-        m_InstanceMesh->DrawInstanced(instanceCount);
+        batch.MaterialPtr->Bind();
+
+        Shader& shader = *batch.MaterialPtr->GetShader();
+        shader.SetMat4("u_ViewProjection", projection * view);
+        shader.SetVec3("u_ViewPos", camera.Position);
+        shader.SetInt("u_InstanceOffset", static_cast<int>(batch.Offset));
+
+        batch.MeshPtr->DrawInstanced(batch.Count);
     }
 
     RenderGizmos(pointLight, projection * view);
+
+    m_DynamicLights.clear();
+}
+
+void Renderer::AddPointLight(const PointLight& light)
+{
+    if (static_cast<int>(m_DynamicLights.size()) < MaxDynamicLights)
+    {
+        m_DynamicLights.push_back(light);
+    }
 }
 
 void Renderer::CollectInstances(ECS::EntityManager& entityManager)
 {
-    m_InstanceMatrices.clear();
+    for (auto& [key, matrices] : m_MatricesByBatch)
+    {
+        matrices.clear();
+    }
+
     entityManager.ForEach<Transform, MeshRenderer>([&](Transform& transform, MeshRenderer& renderer)
     {
-        m_InstanceMatrices.push_back(transform.GetModelMatrix());
-        m_InstanceMesh = renderer.MeshPtr;
-        m_InstanceMaterial = renderer.MaterialPtr;
+        m_MatricesByBatch[{ renderer.MeshPtr, renderer.MaterialPtr }].push_back(transform.GetModelMatrix());
     });
+
+    // All batches in one buffer, each one knows where it starts
+    m_InstanceMatrices.clear();
+    m_Batches.clear();
+    for (const auto& [key, matrices] : m_MatricesByBatch)
+    {
+        if (matrices.empty())
+        {
+            continue;
+        }
+
+        InstanceBatch batch;
+        batch.MeshPtr = key.first;
+        batch.MaterialPtr = key.second;
+        batch.Offset = static_cast<unsigned int>(m_InstanceMatrices.size());
+        batch.Count = static_cast<unsigned int>(matrices.size());
+        m_Batches.push_back(batch);
+
+        m_InstanceMatrices.insert(m_InstanceMatrices.end(), matrices.begin(), matrices.end());
+    }
 
     m_InstanceBuffer->SetData(m_InstanceMatrices.data(), m_InstanceMatrices.size() * sizeof(glm::mat4));
     m_InstanceBuffer->Bind(0);
@@ -110,11 +155,12 @@ void Renderer::RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lig
     m_ShadowDepthShader->Use();
     sceneRoot.DrawDepth(*m_ShadowDepthShader, lightSpaceMatrix);
 
-    if (!m_InstanceMatrices.empty())
+    m_ShadowDepthInstancedShader->Use();
+    m_ShadowDepthInstancedShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
+    for (const InstanceBatch& batch : m_Batches)
     {
-        m_ShadowDepthInstancedShader->Use();
-        m_ShadowDepthInstancedShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
-        m_InstanceMesh->DrawInstanced(static_cast<unsigned int>(m_InstanceMatrices.size()));
+        m_ShadowDepthInstancedShader->SetInt("u_InstanceOffset", static_cast<int>(batch.Offset));
+        batch.MeshPtr->DrawInstanced(batch.Count);
     }
 
     m_ShadowMap->EndRender();

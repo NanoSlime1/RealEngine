@@ -1,0 +1,61 @@
+#include "TopDownCameraController.h"
+
+#include <imgui.h>
+
+#include "Core/InputSystem.h"
+
+TopDownCameraController::TopDownCameraController()
+{
+    UpdateCameraTransform();
+}
+
+void TopDownCameraController::Update(const glm::vec3& target, float deltaTime, bool canControl)
+{
+    float scroll = InputSystem::GetScrollOffset();
+    if (canControl && scroll != 0.0f && !ImGui::GetIO().WantCaptureMouse)
+    {
+        m_Distance = glm::clamp(m_Distance - scroll * ZoomStep, MinDistance, MaxDistance);
+    }
+
+    // Smooth follow
+    float blend = glm::min(1.0f, FollowSpeed * deltaTime);
+    m_Target = glm::mix(m_Target, target, blend);
+
+    UpdateCameraTransform();
+}
+
+void TopDownCameraController::SnapTo(const glm::vec3& target)
+{
+    m_Target = target;
+    UpdateCameraTransform();
+}
+
+void TopDownCameraController::DrawDebugUI()
+{
+    ImGui::Begin("Camera");
+
+    ImGui::SliderFloat("Pitch", &Pitch, -89.0f, -10.0f, "%.0f deg");
+    ImGui::SliderFloat("Yaw", &Yaw, -180.0f, 180.0f, "%.0f deg");
+    ImGui::SliderFloat("Distance", &m_Distance, MinDistance, MaxDistance);
+    ImGui::SliderFloat("Follow speed", &FollowSpeed, 1.0f, 20.0f);
+    ImGui::SliderFloat("Field of view", &m_Camera.Fov, 20.0f, 90.0f, "%.0f deg");
+
+    if (ImGui::Button("Reset"))
+    {
+        Yaw = -90.0f;
+        Pitch = -40.0f;
+        m_Distance = 16.0f;
+        FollowSpeed = 8.0f;
+        m_Camera.Fov = 45.0f;
+    }
+
+    ImGui::End();
+}
+
+void TopDownCameraController::UpdateCameraTransform()
+{
+    m_Camera.SetRotation(Yaw, Pitch);
+
+    // Move back from the target
+    m_Camera.Position = m_Target - m_Camera.Front * m_Distance;
+}

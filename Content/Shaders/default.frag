@@ -28,7 +28,17 @@ uniform vec3 u_PointLightPosition;
 uniform vec3 u_PointLightColor;
 uniform float u_PointLightRadius;
 
+// Lights without shadows, like bullets. Size must match Renderer.h
+const int MaxDynamicLights = 16;
+uniform int u_DynamicLightCount;
+uniform vec3 u_DynamicLightPositions[MaxDynamicLights];
+uniform vec3 u_DynamicLightColors[MaxDynamicLights];
+uniform float u_DynamicLightRadii[MaxDynamicLights];
+
 uniform sampler2D u_ShadowMap;
+
+// Glow, not affected by lights
+uniform vec3 u_Emissive;
 
 const float AmbientStrength = 0.15;
 const float SpecularStrength = 0.3;
@@ -113,6 +123,16 @@ void main()
     float falloff = clamp(1.0 - distance / u_PointLightRadius, 0.0, 1.0);
     float attenuation = falloff * falloff;
     color += attenuation * CalculateLight(toPointLight / distance, u_PointLightColor, normal, toCamera, baseColor.rgb, specularMask);
+
+    for (int i = 0; i < u_DynamicLightCount; ++i)
+    {
+        vec3 toLight = u_DynamicLightPositions[i] - v_WorldPos;
+        float lightDistance = max(length(toLight), 0.0001);
+        float lightFalloff = clamp(1.0 - lightDistance / u_DynamicLightRadii[i], 0.0, 1.0);
+        color += lightFalloff * lightFalloff * CalculateLight(toLight / lightDistance, u_DynamicLightColors[i], normal, toCamera, baseColor.rgb, specularMask);
+    }
+
+    color += u_Emissive;
 
     FragColor = vec4(color, baseColor.a);
 }

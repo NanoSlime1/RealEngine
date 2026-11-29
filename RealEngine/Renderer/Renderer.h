@@ -1,6 +1,8 @@
 #pragma once
 
+#include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 #include <glm/glm.hpp>
 
@@ -30,6 +32,11 @@ public:
     std::shared_ptr<Shader> GetDefaultShader() const { return m_DefaultShader; }
     std::shared_ptr<Shader> GetInstancedShader() const { return m_InstancedShader; }
 
+    // Lights for this frame only, up to MaxDynamicLights
+    void AddPointLight(const PointLight& light);
+
+    static constexpr int MaxDynamicLights = 16;
+
 private:
     void CollectInstances(ECS::EntityManager& entityManager);
     void RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix);
@@ -49,8 +56,19 @@ private:
     std::shared_ptr<Shader> m_ShadowDepthInstancedShader;
     std::unique_ptr<ShaderStorageBuffer> m_InstanceBuffer;
 
+    struct InstanceBatch
+    {
+        Mesh* MeshPtr = nullptr;
+        Material* MaterialPtr = nullptr;
+        // Start in the instance buffer
+        unsigned int Offset = 0;
+        unsigned int Count = 0;
+    };
+
+    // One draw call per mesh + material. Kept between frames to reuse memory
+    std::map<std::pair<Mesh*, Material*>, std::vector<glm::mat4>> m_MatricesByBatch;
+    std::vector<InstanceBatch> m_Batches;
     std::vector<glm::mat4> m_InstanceMatrices;
 
-    Mesh* m_InstanceMesh = nullptr;
-    Material* m_InstanceMaterial = nullptr;
+    std::vector<PointLight> m_DynamicLights;
 };

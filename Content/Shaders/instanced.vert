@@ -20,11 +20,13 @@ out mat3 v_TBN;
 out vec4 v_LightSpacePos;
 
 uniform mat4 u_LightSpaceMatrix;
+// Start of this batch in Models
+uniform int u_InstanceOffset;
 uniform mat4 u_ViewProjection;
 
 void main()
 {
-    mat4 model = Models[gl_InstanceID];
+    mat4 model = Models[u_InstanceOffset + gl_InstanceID];
     v_WorldPos = vec3(model * vec4(aPos, 1.0));
     gl_Position = u_ViewProjection * vec4(v_WorldPos, 1.0);
 

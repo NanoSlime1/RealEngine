@@ -1,0 +1,69 @@
+#include "ProjectileSystem.h"
+
+#include "ECS/EntityManager.h"
+#include "GameComponents.h"
+#include "Scene/Components.h"
+#include "UnitType.h"
+#include "Systems/CrowdMovementSystem.h"
+
+void ProjectileSystem::Spawn(ECS::EntityManager& entityManager, const UnitType& type,
+                             const glm::vec3& position, const glm::vec3& direction)
+{
+    ECS::Entity bullet = entityManager.CreateEntity();
+
+    Transform transform;
+    transform.Position = position;
+    transform.Scale = glm::vec3(Scale);
+
+    Projectile projectile;
+    projectile.Velocity = glm::normalize(direction) * type.Speed;
+    projectile.Lifetime = Lifetime;
+    projectile.Self = bullet;
+
+    entityManager.AddComponent<Transform>(bullet, transform);
+    entityManager.AddComponent<MeshRenderer>(bullet, { type.MeshAsset.get(), type.MaterialAsset.get() });
+    entityManager.AddComponent<Projectile>(bullet, projectile);
+}
+
+void ProjectileSystem::Update(ECS::EntityManager& entityManager, const CrowdMovementSystem& crowd, float deltaTime)
+{
+    m_ToDestroy.clear();
+
+    entityManager.ForEach<Transform, Projectile>([&](Transform& transform, Projectile& projectile)
+    {
+        transform.Position += projectile.Velocity * deltaTime;
+
+        projectile.Lifetime -= deltaTime;
+        if (projectile.Lifetime <= 0.0f)
+        {
+            m_ToDestroy.push_back(projectile.Self);
+            return;
+        }
+
+        // Check only enemies near the bullet
+        const std::vector<glm::vec3>& enemyPositions = crowd.GetPositions();
+        crowd.GetGrid().QueryNeighbors(transform.Position, m_Neighbors);
+
+        for (int i : m_Neighbors)
+        {
+            glm::vec3 offset = transform.Position - enemyPositions[i];
+            offset.y = 0.0f;
+
+            if (glm::length(offset) < HitRadius)
+            {
+                m_ToDestroy.push_back(crowd.GetEntities()[i]);
+                m_ToDestroy.push_back(projectile.Self);
+                break;
+            }
+        }
+    });
+
+    for (ECS::Entity entity : m_ToDestroy)
+    {
+        // Two bullets can hit the same enemy
+        if (entityManager.IsAlive(entity))
+        {
+            entityManager.DestroyEntity(entity);
+        }
+    }
+}

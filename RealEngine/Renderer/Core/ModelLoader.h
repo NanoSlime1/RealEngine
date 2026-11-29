@@ -14,7 +14,8 @@ class ModelLoader
 public:
     static std::shared_ptr<GameObject> LoadModel(
         const std::string& filePath, 
-        std::shared_ptr<Shader> defaultShader
+        std::shared_ptr<Shader> defaultShader,
+        bool flipUVs = true
     );
 
 private:

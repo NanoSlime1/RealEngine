@@ -3,6 +3,8 @@
 Material::Material(std::shared_ptr<Shader> shader)
     : m_Shader(shader)
 {
+    // Uniforms stay set between draws, so reset the glow
+    m_Vec3Uniforms["u_Emissive"] = glm::vec3(0.0f);
 }
 
 void Material::SetTexture(const std::string& samplerName, std::shared_ptr<Texture> texture, unsigned int slot)
@@ -36,7 +38,6 @@ void Material::Bind() const
 
     m_Shader->Use();
 
-    // Bind all associated textures to their specified slots and set shader uniforms
     for (const auto& [samplerName, texSlot] : m_Textures)
     {
         if (texSlot.texture)
@@ -46,13 +47,11 @@ void Material::Bind() const
         }
     }
 
-    // Set registered float uniforms
     for (const auto& [name, value] : m_FloatUniforms)
     {
         m_Shader->SetFloat(name, value);
     }
 
-    // Set registered Vec3 uniforms
     for (const auto& [name, value] : m_Vec3Uniforms)
     {
         m_Shader->SetVec3(name, value);

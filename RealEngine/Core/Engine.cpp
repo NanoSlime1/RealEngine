@@ -16,6 +16,7 @@ Engine::~Engine()
 
 void Engine::Shutdown()
 {
+    m_GameCamera = nullptr;
     m_Game.reset();
 
     m_SceneRoot.reset();
@@ -60,7 +61,8 @@ void Engine::Run()
         ProcessInput();
         m_Editor.BeginFrame();
 
-        m_Editor.Update(deltaTime);
+        bool useEditorCamera = IsEditorCameraActive();
+        m_Editor.Update(deltaTime, useEditorCamera);
         if (m_Game)
         {
             m_Game->OnUpdate(deltaTime);
@@ -69,7 +71,8 @@ void Engine::Run()
 
         m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
 
-        m_Renderer->Render(m_Editor.GetCamera(), m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
+        const Camera& camera = useEditorCamera ? m_Editor.GetCamera() : *m_GameCamera;
+        m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
         m_Editor.EndFrame();
 
         m_Window.SwapBuffers();

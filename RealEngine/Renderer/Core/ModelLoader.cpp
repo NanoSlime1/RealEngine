@@ -6,7 +6,7 @@
 #include <tuple>
 #include "assimp/postprocess.h"
 
-std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, std::shared_ptr<Shader> defaultShader)
+std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, std::shared_ptr<Shader> defaultShader, bool flipUVs)
 {
     size_t lastDot = filePath.find_last_of('.');
     std::string cachePath = (lastDot != std::string::npos) ? filePath.substr(0, lastDot) + ".rmodel" : filePath + ".rmodel";
@@ -14,20 +14,25 @@ std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, 
     size_t lastSlash = filePath.find_last_of("/\\");
     std::string directory = (lastSlash != std::string::npos) ? filePath.substr(0, lastSlash) : ".";
 
-    // Try loading from unified cache
     std::vector<MeshData> cachedMeshes;
     if (ModelCache::Exists(cachePath) && ModelCache::Load(cachePath, cachedMeshes) && !cachedMeshes.empty())
     {
         return BuildModel(cachedMeshes, directory, defaultShader);
     }
 
-    // Parse via Assimp
+    unsigned int flags = aiProcess_Triangulate | aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals
+        | aiProcess_JoinIdenticalVertices | aiProcess_ImproveCacheLocality;
+
+    // Texture already flips images, some models need one more flip
+    if (flipUVs)
+    {
+        flags |= aiProcess_FlipUVs;
+    }
+
     Assimp::Importer importer;
     const aiScene* scene = importer.ReadFile(
         filePath,
-        aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals
-        //Fix: Shared vertices let the GPU vertex cache skip repeated vertex shader runs
-        | aiProcess_JoinIdenticalVertices | aiProcess_ImproveCacheLocality
+        flags
     );
 
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
@@ -39,7 +44,6 @@ std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, 
     std::vector<MeshData> meshesToCache;
     ProcessNodeForCache(scene->mRootNode, scene, meshesToCache);
 
-    // Save all collected meshes into one unified .rmodel file
     ModelCache::Save(cachePath, meshesToCache);
 
     return BuildModel(meshesToCache, directory, defaultShader);

@@ -26,11 +26,17 @@ public:
 
     ECS::EntityManager& GetEntityManager() { return m_EntityManager; }
     Renderer& GetRenderer() { return *m_Renderer; }
+    const Window& GetWindow() const { return m_Window; }
+    Editor& GetEditor() { return m_Editor; }
     GameObject& GetSceneRoot() { return *m_SceneRoot; }
+    
+    void SetGameCamera(Camera* camera) { m_GameCamera = camera; }
+    
+    // No game camera means the editor camera is used
+    bool IsEditorCameraActive() const { return !m_GameCamera || m_Editor.IsUsingEditorCamera(); }
 
 private:
     void ProcessInput();
-
     void Shutdown();
 
 private:
@@ -50,4 +56,5 @@ private:
     ECS::EntityManager m_EntityManager;
 
     std::unique_ptr<Game> m_Game;
+    Camera* m_GameCamera = nullptr;
 };
