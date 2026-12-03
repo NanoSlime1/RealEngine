@@ -16,11 +16,27 @@ public:
     void SetInputEnabled(bool enabled) { m_IsInputEnabled = enabled; }
     void SetAimTarget(const glm::vec3& target) { m_AimTarget = target; }
 
+    void TakeDamage(float amount) { m_Health = glm::max(m_Health - amount, 0.0f); }
+    void ResetHealth() { m_Health = m_MaxHealth; }
+    bool IsDead() const { return m_Health <= 0.0f; }
+    float GetHealth() const { return m_Health; }
+    float GetMaxHealth() const { return m_MaxHealth; }
+    void AddMaxHealth(float amount) { m_MaxHealth += amount; m_Health = m_MaxHealth; }
+
+    float GetMovementSpeed() const { return m_MovementSpeed; }
+    void SetMovementSpeed(float speed) { m_MovementSpeed = speed; }
+
+    // Back to the start values for a new run
+    void ResetStats();
+
 private:
     void HandleMovement(float deltaTime);
     void HandleRotation(float deltaTime);
 
     float m_MovementSpeed = 10.0f;
+
+    float m_MaxHealth = 100.0f;
+    float m_Health = 100.0f;
     
     // Degrees per second
     float m_TurnSpeed = 720.0f;

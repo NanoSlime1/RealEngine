@@ -28,6 +28,9 @@ void ProjectileSystem::Spawn(ECS::EntityManager& entityManager, const UnitType& 
 void ProjectileSystem::Update(ECS::EntityManager& entityManager, const CrowdMovementSystem& crowd, float deltaTime)
 {
     m_ToDestroy.clear();
+    m_HitEnemies.clear();
+    m_HitPositions.clear();
+    m_DeathPositions.clear();
 
     entityManager.ForEach<Transform, Projectile>([&](Transform& transform, Projectile& projectile)
     {
@@ -49,18 +52,44 @@ void ProjectileSystem::Update(ECS::EntityManager& entityManager, const CrowdMove
             glm::vec3 offset = transform.Position - enemyPositions[i];
             offset.y = 0.0f;
 
-            if (glm::length(offset) < HitRadius)
+            if (glm::length(offset) >= HitRadius)
             {
-                m_ToDestroy.push_back(crowd.GetEntities()[i]);
-                m_ToDestroy.push_back(projectile.Self);
-                break;
+                continue;
             }
+
+            ECS::Entity enemyEntity = crowd.GetEntities()[i];
+            Enemy& enemy = entityManager.GetComponent<Enemy>(enemyEntity);
+
+            // Already killed by another bullet this frame, let this one fly on
+            if (enemy.Health <= 0.0f)
+            {
+                continue;
+            }
+
+            enemy.Health -= Damage;
+            if (enemy.Health <= 0.0f)
+            {
+                m_HitEnemies.push_back(enemyEntity);
+                m_HitPositions.push_back(enemyPositions[i]);
+            }
+
+            m_ToDestroy.push_back(projectile.Self);
+            break;
         }
     });
 
+    for (size_t i = 0; i < m_HitEnemies.size(); ++i)
+    {
+        if (entityManager.IsAlive(m_HitEnemies[i]))
+        {
+            entityManager.DestroyEntity(m_HitEnemies[i]);
+            m_DeathPositions.push_back(m_HitPositions[i]);
+            ++m_KillCount;
+        }
+    }
+
     for (ECS::Entity entity : m_ToDestroy)
     {
-        // Two bullets can hit the same enemy
         if (entityManager.IsAlive(entity))
         {
             entityManager.DestroyEntity(entity);

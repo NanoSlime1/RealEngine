@@ -33,6 +33,11 @@ float EnemySpawnSystem::GetCurrentRate() const
     return glm::min(StartRate + RateGrowth * m_ElapsedTime, MaxRate);
 }
 
+float EnemySpawnSystem::GetCurrentHealth() const
+{
+    return StartHealth + HealthGrowth * m_ElapsedTime;
+}
+
 void EnemySpawnSystem::SpawnOne(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& center)
 {
     std::uniform_real_distribution<float> angleDistribution(0.0f, glm::two_pi<float>());
@@ -48,5 +53,6 @@ void EnemySpawnSystem::SpawnOne(ECS::EntityManager& entityManager, const UnitTyp
     entityManager.AddComponent<Transform>(enemy, transform);
     entityManager.AddComponent<MeshRenderer>(enemy, { type.MeshAsset.get(), type.MaterialAsset.get() });
     entityManager.AddComponent<Velocity>(enemy, { glm::vec3(0.0f) });
-    entityManager.AddComponent<Enemy>(enemy, { enemy });
+    float health = GetCurrentHealth();
+    entityManager.AddComponent<Enemy>(enemy, { enemy, health, health });
 }

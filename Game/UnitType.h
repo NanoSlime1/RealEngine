@@ -9,6 +9,7 @@ enum class UnitTypeId
 {
     Zombie,
     Bullet,
+    ExperienceGem,
     Count
 };
 

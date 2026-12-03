@@ -1,13 +1,17 @@
 #pragma once
 
 #include <memory>
+#include <random>
 #include <vector>
 
 #include "Core/Game.h"
+#include "GameHUD.h"
 #include "TopDownCameraController.h"
 #include "UnitType.h"
+#include "Upgrades.h"
 #include "Systems/CrowdMovementSystem.h"
 #include "Systems/EnemySpawnSystem.h"
+#include "Systems/ExperienceSystem.h"
 #include "Systems/ProjectileSystem.h"
 
 class Player;
@@ -24,6 +28,16 @@ private:
     void CreateUnitTypes();
     void UpdatePlayerAim();
     void UpdateShooting(float deltaTime);
+    void ApplyEnemyDamage(float deltaTime);
+    void DrawHUD();
+    void DrawPlayerDebugUI();
+    void Restart();
+    void ResetProgress();
+
+    void AddExperience(float amount);
+    float GetExperienceToNextLevel() const;
+    void RollUpgradeOptions();
+    void ApplyUpgrade(UpgradeType upgrade);
 
     UnitType& GetUnitType(UnitTypeId id) { return m_UnitTypes[static_cast<size_t>(id)]; }
     
@@ -35,12 +49,30 @@ private:
     CrowdMovementSystem m_CrowdMovement;
     ProjectileSystem m_Projectiles;
     EnemySpawnSystem m_EnemySpawner;
+    ExperienceSystem m_ExperienceSystem;
 
     // Seconds between shots
     float m_FireInterval = 0.12f;
     float m_FireCooldown = 0.0f;
+    int m_BulletCount = 1;
+    // Angle between bullets in one shot
+    float m_BulletSpread = 10.0f;
     // Where the player aims in the world
     glm::vec3 m_AimPoint = glm::vec3(0.0f);
 
     TopDownCameraController m_CameraController;
+
+    // Damage from every zombie touching the player
+    float m_EnemyDamagePerSecond = 10.0f;
+    float m_EnemyAttackRange = 0.9f;
+    std::vector<int> m_Neighbors;
+
+    GameHUD m_HUD;
+    bool m_IsGameOver = false;
+
+    int m_Level = 1;
+    float m_Experience = 0.0f;
+    bool m_IsChoosingUpgrade = false;
+    std::vector<UpgradeType> m_UpgradeOptions;
+    std::mt19937 m_Random{ std::random_device{}() };
 };

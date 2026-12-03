@@ -9,6 +9,13 @@ Player::Player()
 {
 }
 
+void Player::ResetStats()
+{
+    m_MaxHealth = 100.0f;
+    m_Health = m_MaxHealth;
+    m_MovementSpeed = 10.0f;
+}
+
 void Player::Update(float deltaTime)
 {
     HandleMovement(deltaTime);
