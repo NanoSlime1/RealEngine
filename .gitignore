@@ -19,3 +19,6 @@ cmake-build-*/
 
 # Rider settings
 *.DotSettings.user
+
+# Windows folder settings
+desktop.ini
