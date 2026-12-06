@@ -8,7 +8,7 @@
 #include "Scene/Components.h"
 #include "UnitType.h"
 
-void EnemySpawnSystem::Update(ECS::EntityManager& entityManager, const UnitType& type,
+void EnemySpawnSystem::Update(ECS::EntityManager& entityManager, const std::vector<const UnitType*>& types,
                               const glm::vec3& center, int aliveEnemies, float deltaTime)
 {
     m_ElapsedTime += deltaTime;
@@ -23,7 +23,7 @@ void EnemySpawnSystem::Update(ECS::EntityManager& entityManager, const UnitType&
             continue;
         }
 
-        SpawnOne(entityManager, type, center);
+        SpawnOne(entityManager, PickType(types), center);
         ++aliveEnemies;
     }
 }
@@ -38,6 +38,18 @@ float EnemySpawnSystem::GetCurrentHealth() const
     return StartHealth + HealthGrowth * m_ElapsedTime;
 }
 
+const UnitType& EnemySpawnSystem::PickType(const std::vector<const UnitType*>& types)
+{
+    std::vector<float> weights;
+    for (const UnitType* type : types)
+    {
+        weights.push_back(type->SpawnWeight);
+    }
+
+    std::discrete_distribution<int> distribution(weights.begin(), weights.end());
+    return *types[distribution(m_Random)];
+}
+
 void EnemySpawnSystem::SpawnOne(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& center)
 {
     std::uniform_real_distribution<float> angleDistribution(0.0f, glm::two_pi<float>());
@@ -48,11 +60,12 @@ void EnemySpawnSystem::SpawnOne(ECS::EntityManager& entityManager, const UnitTyp
 
     Transform transform;
     transform.Position = center + glm::vec3(std::cos(angle) * radius, 0.0f, std::sin(angle) * radius);
+    transform.Scale = glm::vec3(type.Scale);
 
     ECS::Entity enemy = entityManager.CreateEntity();
     entityManager.AddComponent<Transform>(enemy, transform);
     entityManager.AddComponent<MeshRenderer>(enemy, { type.MeshAsset.get(), type.MaterialAsset.get() });
     entityManager.AddComponent<Velocity>(enemy, { glm::vec3(0.0f) });
-    float health = GetCurrentHealth();
-    entityManager.AddComponent<Enemy>(enemy, { enemy, health, health });
+    float health = GetCurrentHealth() * type.HealthMultiplier;
+    entityManager.AddComponent<Enemy>(enemy, { enemy, health, health, type.Speed });
 }

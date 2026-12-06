@@ -74,16 +74,13 @@ void SurvivorsGame::OnUpdate(float deltaTime)
     bool canControl = !IsEditorCameraActive();
     bool isPaused = m_IsGameOver || m_IsChoosingUpgrade;
     m_Player->SetInputEnabled(canControl && !isPaused);
-
-    // While paused everything stops, only the camera and UI keep going
+    
     if (!isPaused)
     {
-        const UnitType& zombie = GetUnitType(UnitTypeId::Zombie);
-        if (zombie.MeshAsset && zombie.MaterialAsset)
+        if (!m_EnemyTypes.empty())
         {
-            // Count from last frame, good enough for the limit
             int aliveEnemies = static_cast<int>(m_CrowdMovement.GetEntities().size());
-            m_EnemySpawner.Update(GetEntityManager(), zombie, m_Player->transform.Position, aliveEnemies, deltaTime);
+            m_EnemySpawner.Update(GetEntityManager(), m_EnemyTypes, m_Player->transform.Position, aliveEnemies, deltaTime);
         }
 
         m_CrowdMovement.Update(GetEntityManager(), m_Player->transform.Position, deltaTime);
@@ -97,8 +94,11 @@ void SurvivorsGame::OnUpdate(float deltaTime)
 
         m_Projectiles.Update(GetEntityManager(), m_CrowdMovement, deltaTime);
 
-        m_ExperienceSystem.SpawnGems(GetEntityManager(), GetUnitType(UnitTypeId::ExperienceGem), m_Projectiles.GetDeathPositions());
-        AddExperience(m_ExperienceSystem.Update(GetEntityManager(), m_Player->transform.Position, deltaTime));
+        m_Pickups.SpawnDrops(GetEntityManager(), m_Projectiles.GetDeathPositions());
+
+        PickupResult picked = m_Pickups.Update(GetEntityManager(), m_Player->transform.Position, deltaTime);
+        m_Player->Heal(picked.Healing);
+        AddExperience(picked.Experience);
     }
 
     m_CameraController.Update(m_Player->transform.Position, deltaTime, canControl);
@@ -143,8 +143,7 @@ void SurvivorsGame::DrawHUD()
 
     m_HUD.DrawStats(m_Player->GetHealth(), m_Player->GetMaxHealth(), survivedTime, kills,
                     m_Level, m_Experience, GetExperienceToNextLevel());
-
-    // Bars only over hurt zombies, so a full crowd doesn't turn into a wall of bars
+    
     const Camera& camera = m_CameraController.GetCamera();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     glm::mat4 viewProjection = camera.GetProjectionMatrix(viewport->Size.x / viewport->Size.y) * camera.GetViewMatrix();
@@ -153,7 +152,7 @@ void SurvivorsGame::DrawHUD()
     {
         if (enemy.Health < enemy.MaxHealth)
         {
-            glm::vec3 overHead = transform.Position + glm::vec3(0.0f, 0.95f, 0.0f);
+            glm::vec3 overHead = transform.Position + glm::vec3(0.0f, 0.95f * transform.Scale.y, 0.0f);
             m_HUD.DrawWorldHealthBar(viewProjection, overHead, enemy.Health / enemy.MaxHealth);
         }
     });
@@ -239,8 +238,7 @@ void SurvivorsGame::DrawPlayerDebugUI()
 
     ImGui::Text("Health: %.0f / %.0f", m_Player->GetHealth(), m_Player->GetMaxHealth());
     ImGui::Text("Level %d, experience %.0f / %.0f", m_Level, m_Experience, GetExperienceToNextLevel());
-
-    // Until enemies deal damage, this is how to test game over
+    
     if (ImGui::Button("-20 HP"))
     {
         m_Player->TakeDamage(20.0f);
@@ -267,7 +265,7 @@ void SurvivorsGame::Restart()
     std::vector<ECS::Entity> toDestroy;
     entityManager.ForEach<Enemy>([&](Enemy& enemy) { toDestroy.push_back(enemy.Self); });
     entityManager.ForEach<Projectile>([&](Projectile& projectile) { toDestroy.push_back(projectile.Self); });
-    entityManager.ForEach<ExperienceGem>([&](ExperienceGem& gem) { toDestroy.push_back(gem.Self); });
+    entityManager.ForEach<Pickup>([&](Pickup& pickup) { toDestroy.push_back(pickup.Self); });
 
     for (ECS::Entity entity : toDestroy)
     {
@@ -382,22 +380,37 @@ void SurvivorsGame::CreateFloor()
     GetSceneRoot().AddChild(floor);
 }
 
+void SurvivorsGame::LoadEnemyType(UnitTypeId id, const char* modelFile, float speed, float healthMultiplier, float spawnWeight, float scale)
+{
+    std::shared_ptr<GameObject> model = ModelLoader::LoadModel(
+        FileSystem::GetModelPath(std::string("MiniCharacters/") + modelFile), GetRenderer().GetInstancedShader(), false);
+
+    if (!model || model->GetChildren().empty())
+    {
+        std::cout << "[ERROR] Enemy model was not loaded: " << modelFile << std::endl;
+        return;
+    }
+
+    const std::shared_ptr<GameObject>& mesh = model->GetChildren()[0];
+
+    UnitType& type = GetUnitType(id);
+    type.MeshAsset = mesh->GetMesh();
+    type.MaterialAsset = mesh->GetMaterial();
+    type.Speed = speed;
+    type.HealthMultiplier = healthMultiplier;
+    type.SpawnWeight = spawnWeight;
+    type.Scale = scale;
+
+    m_EnemyTypes.push_back(&type);
+}
+
 void SurvivorsGame::CreateUnitTypes()
 {
     m_UnitTypes.resize(static_cast<size_t>(UnitTypeId::Count));
     
-    std::shared_ptr<GameObject> zombieModel = ModelLoader::LoadModel(
-        FileSystem::GetModelPath("MiniCharacters/character-zombie.obj"), GetRenderer().GetInstancedShader(), false);
-    
-    if (zombieModel && !zombieModel->GetChildren().empty())
-    {
-        const std::shared_ptr<GameObject>& mesh = zombieModel->GetChildren()[0];
-
-        UnitType& zombie = GetUnitType(UnitTypeId::Zombie);
-        zombie.MeshAsset = mesh->GetMesh();
-        zombie.MaterialAsset = mesh->GetMaterial();
-        zombie.Speed = 1.0f;
-    }
+    LoadEnemyType(UnitTypeId::Zombie, "character-zombie.obj", 2.0f, 1.0f, 0.7f, 1.0f);
+    LoadEnemyType(UnitTypeId::Alien, "character-alien.obj", 3.5f, 0.6f, 0.2f, 1.0f);
+    LoadEnemyType(UnitTypeId::Robot, "character-robot.obj", 1.2f, 4.0f, 0.1f, 1.2f);
 
     UnitType& bullet = GetUnitType(UnitTypeId::Bullet);
     bullet.MeshAsset = Primitives::CreateSphere();
@@ -411,12 +424,24 @@ void SurvivorsGame::CreateUnitTypes()
     bullet.MaterialAsset->SetVector3("u_Emissive", glm::vec3(1.5f, 0.1f, 0.05f));
     bullet.Speed = 20.0f;
 
-    UnitType& gem = GetUnitType(UnitTypeId::ExperienceGem);
-    gem.MeshAsset = Primitives::CreateSphere();
-    gem.MaterialAsset = std::make_shared<Material>(GetRenderer().GetInstancedShader());
-    gem.MaterialAsset->SetFloat("u_HasDiffuseMap", 0.0f);
-    gem.MaterialAsset->SetFloat("u_HasSpecularMap", 0.0f);
-    gem.MaterialAsset->SetFloat("u_HasNormalMap", 0.0f);
-    gem.MaterialAsset->SetFloat("u_MixValue", 0.0f);
-    gem.MaterialAsset->SetVector3("u_Emissive", glm::vec3(0.1f, 1.0f, 0.4f));
+    CreateGlowingSphereType(UnitTypeId::ExperienceGem, glm::vec3(0.1f, 1.0f, 0.4f), 0.075f);
+    CreateGlowingSphereType(UnitTypeId::BigExperienceGem, glm::vec3(0.1f, 0.6f, 1.5f), 0.15f);
+    CreateGlowingSphereType(UnitTypeId::HealthPickup, glm::vec3(1.5f, 0.2f, 0.5f), 0.13f);
+    CreateGlowingSphereType(UnitTypeId::MagnetPickup, glm::vec3(1.5f, 1.2f, 0.1f), 0.15f);
+
+    m_Pickups.SetTypes(&GetUnitType(UnitTypeId::ExperienceGem), &GetUnitType(UnitTypeId::BigExperienceGem),
+                       &GetUnitType(UnitTypeId::HealthPickup), &GetUnitType(UnitTypeId::MagnetPickup));
+}
+
+void SurvivorsGame::CreateGlowingSphereType(UnitTypeId id, const glm::vec3& glow, float scale)
+{
+    UnitType& type = GetUnitType(id);
+    type.MeshAsset = Primitives::CreateSphere();
+    type.MaterialAsset = std::make_shared<Material>(GetRenderer().GetInstancedShader());
+    type.MaterialAsset->SetFloat("u_HasDiffuseMap", 0.0f);
+    type.MaterialAsset->SetFloat("u_HasSpecularMap", 0.0f);
+    type.MaterialAsset->SetFloat("u_HasNormalMap", 0.0f);
+    type.MaterialAsset->SetFloat("u_MixValue", 0.0f);
+    type.MaterialAsset->SetVector3("u_Emissive", glow);
+    type.Scale = scale;
 }

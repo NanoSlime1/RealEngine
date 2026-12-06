@@ -4,15 +4,14 @@
 
 #include "ECS/Entity.h"
 
-// Zombies in the crowd
 struct Enemy
 {
     ECS::Entity Self;
     float Health = 0.0f;
     float MaxHealth = 0.0f;
+    float Speed = 0.0f;
 };
 
-// Own velocity, so the crowd system doesn't move bullets
 struct Projectile
 {
     glm::vec3 Velocity = glm::vec3(0.0f);
@@ -21,9 +20,19 @@ struct Projectile
     ECS::Entity Self;
 };
 
-// Dropped by dead zombies, flies to the player when close
-struct ExperienceGem
+enum class PickupKind
 {
-    float Value = 1.0f;
+    Experience,
+    Health,
+    Magnet
+};
+
+struct Pickup
+{
+    PickupKind Kind = PickupKind::Experience;
+    
+    float Value = 0.0f;
+    
+    bool IsPulled = false;
     ECS::Entity Self;
 };

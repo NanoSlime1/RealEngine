@@ -11,7 +11,7 @@
 #include "Upgrades.h"
 #include "Systems/CrowdMovementSystem.h"
 #include "Systems/EnemySpawnSystem.h"
-#include "Systems/ExperienceSystem.h"
+#include "Systems/PickupSystem.h"
 #include "Systems/ProjectileSystem.h"
 
 class Player;
@@ -26,6 +26,8 @@ public:
 private:
     void CreateFloor();
     void CreateUnitTypes();
+    void CreateGlowingSphereType(UnitTypeId id, const glm::vec3& glow, float scale);
+    void LoadEnemyType(UnitTypeId id, const char* modelFile, float speed, float healthMultiplier, float spawnWeight, float scale);
     void UpdatePlayerAim();
     void UpdateShooting(float deltaTime);
     void ApplyEnemyDamage(float deltaTime);
@@ -45,11 +47,12 @@ private:
 
     std::shared_ptr<Player> m_Player;
     std::vector<UnitType> m_UnitTypes;
+    std::vector<const UnitType*> m_EnemyTypes;
 
     CrowdMovementSystem m_CrowdMovement;
     ProjectileSystem m_Projectiles;
     EnemySpawnSystem m_EnemySpawner;
-    ExperienceSystem m_ExperienceSystem;
+    PickupSystem m_Pickups;
 
     // Seconds between shots
     float m_FireInterval = 0.12f;

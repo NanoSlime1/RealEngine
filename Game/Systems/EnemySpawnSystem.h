@@ -1,6 +1,7 @@
 #pragma once
 
 #include <random>
+#include <vector>
 #include <glm/glm.hpp>
 
 namespace ECS
@@ -14,7 +15,7 @@ struct UnitType;
 class EnemySpawnSystem
 {
 public:
-    void Update(ECS::EntityManager& entityManager, const UnitType& type,
+    void Update(ECS::EntityManager& entityManager, const std::vector<const UnitType*>& types,
                 const glm::vec3& center, int aliveEnemies, float deltaTime);
 
     float GetCurrentRate() const;
@@ -40,6 +41,7 @@ public:
 
 private:
     void SpawnOne(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& center);
+    const UnitType& PickType(const std::vector<const UnitType*>& types);
 
     float m_ElapsedTime = 0.0f;
     float m_SpawnAccumulator = 0.0f;

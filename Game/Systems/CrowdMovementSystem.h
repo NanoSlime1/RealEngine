@@ -23,7 +23,6 @@ public:
     const std::vector<ECS::Entity>& GetEntities() const { return m_Entities; }
     
     // Settings
-    float EnemySpeed = 2.0f;
     float SeparationRadius = 0.9f;
     float SeparationStrength = 0.5f;
     float StopDistance = 0.7f;

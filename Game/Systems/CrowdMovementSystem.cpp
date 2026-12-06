@@ -69,7 +69,7 @@ void CrowdMovementSystem::UpdateVelocities(ECS::EntityManager& entityManager, co
             chase = glm::vec3(0.0f);
         }
 
-        glm::vec3 desiredVelocity = (chase + separation * SeparationStrength) * EnemySpeed;
+        glm::vec3 desiredVelocity = (chase + separation * SeparationStrength) * enemy.Speed;
         
         // Change speed smoothly, no snapping
         float blend = glm::min(1.0f, 10.0f * deltaTime);

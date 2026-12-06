@@ -18,6 +18,7 @@ public:
 
     void TakeDamage(float amount) { m_Health = glm::max(m_Health - amount, 0.0f); }
     void ResetHealth() { m_Health = m_MaxHealth; }
+    void Heal(float amount) { m_Health = glm::min(m_Health + amount, m_MaxHealth); }
     bool IsDead() const { return m_Health <= 0.0f; }
     float GetHealth() const { return m_Health; }
     float GetMaxHealth() const { return m_MaxHealth; }
