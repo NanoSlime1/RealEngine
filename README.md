@@ -25,6 +25,8 @@ I started it to learn how engines work under the hood: rendering, an ECS, an edi
 - Unit tests with a tiny test framework (`Tests/`)
 
 ![ECS panel](Docs/ecs.gif)
+<img width="1080" height="512" alt="image" src="https://github.com/user-attachments/assets/7b7f3bce-8de1-4d70-ba4c-8775f721f97a" />
+
 
 **Editor (Dear ImGui)**
 - Dockable panels that can also be dragged out of the window
