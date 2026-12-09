@@ -53,14 +53,14 @@ A top-down shooter where the crowd keeps growing.
 
 **FPS with a big crowd.** Each enemy was its own draw call, with a material bind and uniform lookups by name, twice per frame (shadow and main pass). Measuring Debug against Release and shrinking the window showed what was slow each time.
 
-| Setup | Debug | Release | What it showed |
-|---|---|---|---|
-| 10 000 backpacks, one draw call each | 3.6 | | the starting point |
-| 10 000 spheres, one draw call each | 10.8 | 40 | CPU bound: 20 000 draw calls |
-| 10 000 spheres, instanced | 52 | 144 (vsync) | one draw call per mesh |
-| 10 000 backpacks, instanced | | 3.6 | GPU bound: 1.4 billion triangles |
-| 900 backpacks, instanced | 35 | 35 | same in both, so GPU. Smaller window didn't help, so vertices |
-| + merged identical vertices | 99 | 102 | the vertex cache finally works |
+| Setup | Triangles per mesh | Vertices per mesh | Triangles per frame (shadow + main pass) | Debug FPS | Release FPS | What it showed |
+|---|---|---|---|---|---|---|
+| 10 000 backpacks, one draw call each | 67 907 | 203 721 | 1.36 billion | 3.6 | | the starting point |
+| 10 000 spheres, one draw call each | 384 | 221 | 7.7 million | 10.8 | 40 | CPU bound: 20 000 draw calls |
+| 10 000 spheres, instanced | 384 | 221 | 7.7 million | 52 | 144 (vsync) | one draw call per mesh |
+| 10 000 backpacks, instanced | 67 907 | 203 721 | 1.36 billion | | 3.6 | GPU bound: too many triangles |
+| 900 backpacks, instanced | 67 907 | 203 721 | 122 million | 35 | 35 | same in both, so GPU. Smaller window didn't help, so vertices |
+| + merged identical vertices | 67 907 | 49 355 | 122 million | 99 | 102 | 4x fewer vertices, the vertex cache finally works |
 
 **Spatial grid.** Pushing 900 enemies apart meant every enemy checked every other one, 810 000 checks per frame. The floor is split into 1x1 cells, and an enemy only checks its own cell and the 8 around it. Debug went from 40 to 100+ FPS, Release stays at 144. Bullets and enemy attacks use the same grid.
 
