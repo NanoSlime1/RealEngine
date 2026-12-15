@@ -5,7 +5,8 @@
 class Texture
 {
 public:
-    Texture(const std::string& path, bool bHasAlpha = false);
+    // Color textures are sRGB, data like normal or specular maps is not
+    Texture(const std::string& path, bool bHasAlpha = false, bool bIsSRGB = false);
     ~Texture();
 
     Texture(const Texture&) = delete;

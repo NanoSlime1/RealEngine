@@ -50,12 +50,14 @@ void Engine::Run()
     {
         m_Game->OnStart();
     }
-    m_LastFrameTime = static_cast<float>(glfwGetTime());
+    m_LastFrameTime = glfwGetTime();
 
     while (m_IsRunning && !m_Window.ShouldClose())
     {
-        float currentFrameTime = static_cast<float>(glfwGetTime());
-        float deltaTime = currentFrameTime - m_LastFrameTime;
+        double currentFrameTime = glfwGetTime();
+        float deltaTime = static_cast<float>(currentFrameTime - m_LastFrameTime);
+        deltaTime = std::min(deltaTime, 0.1f);
+        
         m_LastFrameTime = currentFrameTime;
 
         ProcessInput();

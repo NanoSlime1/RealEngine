@@ -12,8 +12,9 @@ void EnemySpawnSystem::Update(ECS::EntityManager& entityManager, const std::vect
                               const glm::vec3& center, int aliveEnemies, float deltaTime)
 {
     m_ElapsedTime += deltaTime;
-    m_SpawnAccumulator += GetCurrentRate() * deltaTime;
+    m_SpawnAccumulator += GetSpawnCurrentRate() * deltaTime;
 
+    // Timer
     while (m_SpawnAccumulator >= 1.0f)
     {
         m_SpawnAccumulator -= 1.0f;
@@ -23,12 +24,12 @@ void EnemySpawnSystem::Update(ECS::EntityManager& entityManager, const std::vect
             continue;
         }
 
-        SpawnOne(entityManager, PickType(types), center);
+        SpawnOneEntity(entityManager, PickType(types), center);
         ++aliveEnemies;
     }
 }
 
-float EnemySpawnSystem::GetCurrentRate() const
+float EnemySpawnSystem::GetSpawnCurrentRate() const
 {
     return glm::min(StartRate + RateGrowth * m_ElapsedTime, MaxRate);
 }
@@ -40,6 +41,7 @@ float EnemySpawnSystem::GetCurrentHealth() const
 
 const UnitType& EnemySpawnSystem::PickType(const std::vector<const UnitType*>& types)
 {
+    // Random by weights
     std::vector<float> weights;
     for (const UnitType* type : types)
     {
@@ -50,7 +52,7 @@ const UnitType& EnemySpawnSystem::PickType(const std::vector<const UnitType*>& t
     return *types[distribution(m_Random)];
 }
 
-void EnemySpawnSystem::SpawnOne(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& center)
+void EnemySpawnSystem::SpawnOneEntity(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& center)
 {
     std::uniform_real_distribution<float> angleDistribution(0.0f, glm::two_pi<float>());
     std::uniform_real_distribution<float> jitterDistribution(-SpawnRadiusJitter, SpawnRadiusJitter);

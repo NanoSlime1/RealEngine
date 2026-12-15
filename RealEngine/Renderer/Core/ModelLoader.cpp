@@ -86,7 +86,7 @@ std::shared_ptr<GameObject> ModelLoader::BuildModel(
         auto material = std::make_shared<Material>(defaultShader);
         if (!diffusePath.empty())
         {
-            material->SetTexture("u_Texture1", std::make_shared<Texture>(directory + "/" + diffusePath), 0);
+            material->SetTexture("u_Texture1", std::make_shared<Texture>(directory + "/" + diffusePath, false, true), 0);
         }
         if (!specularPath.empty())
         {

@@ -6,36 +6,28 @@
 
 void PickupSystem::SetTypes(const UnitType* gem, const UnitType* bigGem, const UnitType* heal, const UnitType* magnet)
 {
-    m_GemType = gem;
-    m_BigGemType = bigGem;
-    m_HealType = heal;
-    m_MagnetType = magnet;
+    m_DropTable.clear();
+    m_DropTable.push_back({ magnet, PickupKind::Magnet, 0.0f, MagnetChance });
+    m_DropTable.push_back({ heal, PickupKind::Health, HealAmount, HealChance });
+    m_DropTable.push_back({ bigGem, PickupKind::Experience, BigGemValue, BigGemChance });
+    m_DropTable.push_back({ gem, PickupKind::Experience, GemValue, 1.0f - MagnetChance - HealChance - BigGemChance });
 }
 
 void PickupSystem::SpawnDrops(ECS::EntityManager& entityManager, const std::vector<glm::vec3>& positions)
 {
-    std::uniform_real_distribution<float> roll(0.0f, 1.0f);
+    std::vector<float> weights;
+    for (const DropEntry& drop : m_DropTable)
+    {
+        weights.push_back(drop.Weight);
+    }
 
+    std::discrete_distribution<int> roll(weights.begin(), weights.end());
+    
     for (const glm::vec3& position : positions)
     {
-        float value = roll(m_Random);
-
-        if (value < MagnetChance)
-        {
-            Spawn(entityManager, *m_MagnetType, position, PickupKind::Magnet, 0.0f);
-        }
-        else if (value < MagnetChance + HealChance)
-        {
-            Spawn(entityManager, *m_HealType, position, PickupKind::Health, HealAmount);
-        }
-        else if (value < MagnetChance + HealChance + BigGemChance)
-        {
-            Spawn(entityManager, *m_BigGemType, position, PickupKind::Experience, BigGemValue);
-        }
-        else
-        {
-            Spawn(entityManager, *m_GemType, position, PickupKind::Experience, GemValue);
-        }
+        const DropEntry& drop = m_DropTable[roll(m_Random)];
+        
+        Spawn(entityManager, *drop.Type, position, drop.Kind, drop.Value);
     }
 }
 

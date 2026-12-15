@@ -35,12 +35,13 @@ uniform vec3 u_DynamicLightPositions[MaxDynamicLights];
 uniform vec3 u_DynamicLightColors[MaxDynamicLights];
 uniform float u_DynamicLightRadii[MaxDynamicLights];
 
-uniform sampler2D u_ShadowMap;
+uniform sampler2DShadow u_ShadowMap;
 
 // Glow, not affected by lights
 uniform vec3 u_Emissive;
 
-const float AmbientStrength = 0.15;
+const vec3 SkyColor = vec3(0.04, 0.05, 0.08);
+const vec3 GroundColor = vec3(0.03, 0.02, 0.015);
 const float SpecularStrength = 0.3;
 const float Shininess = 32.0;
 
@@ -73,23 +74,24 @@ float CalculateShadow(vec3 normal, vec3 toLight)
     // Against shadow acne
     float bias = max(0.005 * (1.0 - dot(normal, toLight)), 0.0005);
 
-    // PCF: 3x3 average for softer edges
-    float shadow = 0.0;
+    // PCF: 3x3 average for softer edges. The GPU compares and filters each sample itself
+    float lit = 0.0;
     vec2 texelSize = 1.0 / vec2(textureSize(u_ShadowMap, 0));
     for (int x = -1; x <= 1; x++)
     {
         for (int y = -1; y <= 1; y++)
         {
-            float closestDepth = texture(u_ShadowMap, coords.xy + vec2(x, y) * texelSize).r;
-            shadow += coords.z - bias > closestDepth ? 1.0 : 0.0;
+            vec2 uv = coords.xy + vec2(x, y) * texelSize;
+            lit += texture(u_ShadowMap, vec3(uv, coords.z - bias));
         }
     }
-    return shadow / 9.0;
+    return 1.0 - lit / 9.0;
 }
 
 void main()
 {
-    vec4 baseColor = vec4(v_Color, 1.0);
+    // Vertex colors are picked by eye, so they are sRGB too
+    vec4 baseColor = vec4(pow(v_Color, vec3(2.2)), 1.0);
     if (u_HasDiffuseMap > 0.5)
     {
         vec4 tex1 = texture(u_Texture1, v_TexCoord);
@@ -110,7 +112,7 @@ void main()
 
     float specularMask = u_HasSpecularMap > 0.5 ? texture(u_SpecularMap, v_TexCoord).r : SpecularStrength;
 
-    vec3 color = AmbientStrength * u_LightColor * baseColor.rgb;
+    vec3 color = mix(GroundColor, SkyColor, (normal.y + 1.0) * 0.5) * baseColor.rgb;
 
     // Sun
     vec3 toSun = -u_LightDirection;
@@ -134,5 +136,6 @@ void main()
 
     color += u_Emissive;
 
-    FragColor = vec4(color, baseColor.a);
+    // Lighting is done in linear space, the monitor expects sRGB
+    FragColor = vec4(pow(color, vec3(1.0 / 2.2)), baseColor.a);
 }

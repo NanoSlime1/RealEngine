@@ -26,7 +26,7 @@ public:
 private:
     void CreateFloor();
     void CreateUnitTypes();
-    void CreateGlowingSphereType(UnitTypeId id, const glm::vec3& glow, float scale);
+    void CreatePickupType(UnitTypeId id, const glm::vec3& glow, float scale);
     void LoadEnemyType(UnitTypeId id, const char* modelFile, float speed, float healthMultiplier, float spawnWeight, float scale);
     void UpdatePlayerAim();
     void UpdateShooting(float deltaTime);

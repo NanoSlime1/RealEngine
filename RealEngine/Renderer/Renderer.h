@@ -41,7 +41,7 @@ private:
     void CollectInstances(ECS::EntityManager& entityManager);
     void RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix);
     void RenderGizmos(const PointLight& pointLight, const glm::mat4& viewProjection);
-    glm::mat4 ComputeLightSpaceMatrix(const glm::vec3& lightDirection) const;
+    glm::mat4 ComputeLightSpaceMatrix(const glm::vec3& lightDirection, const Camera& camera) const;
 
 private:
     std::shared_ptr<Shader> m_DefaultShader;
@@ -54,14 +54,14 @@ private:
 
     std::shared_ptr<Shader> m_InstancedShader;
     std::shared_ptr<Shader> m_ShadowDepthInstancedShader;
-    std::unique_ptr<ShaderStorageBuffer> m_InstanceBuffer;
+    std::unique_ptr<ShaderStorageBuffer> m_InstanceSSBO;
 
     struct InstanceBatch
     {
         Mesh* MeshPtr = nullptr;
         Material* MaterialPtr = nullptr;
         // Start in the instance buffer
-        unsigned int Offset = 0;
+        unsigned int StartIndexInSSBO = 0;
         unsigned int Count = 0;
     };
 

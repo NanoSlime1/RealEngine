@@ -45,7 +45,7 @@ private:
     Editor m_Editor;
     bool m_IsRunning;
 
-    float m_LastFrameTime;
+    double m_LastFrameTime;
 
     std::unique_ptr<Renderer> m_Renderer;
     std::shared_ptr<GameObject> m_SceneRoot;

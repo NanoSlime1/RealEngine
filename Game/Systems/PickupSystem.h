@@ -47,11 +47,15 @@ public:
 private:
     void Spawn(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& position, PickupKind kind, float value);
 
-    const UnitType* m_GemType = nullptr;
-    const UnitType* m_BigGemType = nullptr;
-    const UnitType* m_HealType = nullptr;
-    const UnitType* m_MagnetType = nullptr;
-
     std::vector<ECS::Entity> m_ToDestroy;
     std::mt19937 m_Random{ std::random_device{}() };
+    
+    struct DropEntry
+    {
+        const UnitType* Type;
+        PickupKind Kind;
+        float Value;
+        float Weight;
+    };
+    std::vector<DropEntry> m_DropTable;
 };

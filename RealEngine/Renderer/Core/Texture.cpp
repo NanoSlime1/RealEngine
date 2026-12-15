@@ -5,7 +5,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-Texture::Texture(const std::string& path, bool bHasAlpha)
+Texture::Texture(const std::string& path, bool bHasAlpha, bool bIsSRGB)
     : m_RendererID(0), m_FilePath(path), m_LocalBuffer(nullptr),
       m_Width(0), m_Height(0), m_BPP(0), m_HasAlpha(bHasAlpha)
 {
@@ -36,7 +36,12 @@ Texture::Texture(const std::string& path, bool bHasAlpha)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
     // Determine formats based on m_HasAlpha
+    // sRGB formats make the GPU convert to linear on every read
     GLenum internalFormat = m_HasAlpha ? GL_RGBA8 : GL_RGB8;
+    if (bIsSRGB)
+    {
+        internalFormat = m_HasAlpha ? GL_SRGB8_ALPHA8 : GL_SRGB8;
+    }
     GLenum dataFormat = m_HasAlpha ? GL_RGBA : GL_RGB;
 
     // Upload pixel data to GPU VRAM

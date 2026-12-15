@@ -22,6 +22,7 @@ namespace
 Renderer::Renderer()
 {
     glEnable(GL_DEPTH_TEST);
+    glEnable(GL_MULTISAMPLE);
 
     m_DefaultShader = LoadShader("default.vert", "default.frag");
 
@@ -33,7 +34,7 @@ Renderer::Renderer()
 
     m_InstancedShader = LoadShader("instanced.vert", "default.frag");
     m_ShadowDepthInstancedShader = LoadShader("shadow_depth_instanced.vert", "shadow_depth.frag");
-    m_InstanceBuffer = std::make_unique<ShaderStorageBuffer>();
+    m_InstanceSSBO = std::make_unique<ShaderStorageBuffer>();
 }
 
 void Renderer::Render(const Camera& camera, const Window& window, const GameObject& sceneRoot,
@@ -46,7 +47,7 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
     CollectInstances(entityManager);
 
     // Shadow pass
-    glm::mat4 lightSpaceMatrix = ComputeLightSpaceMatrix(lightDirection);
+    glm::mat4 lightSpaceMatrix = ComputeLightSpaceMatrix(lightDirection, camera);
     RenderShadowMap(sceneRoot, lightSpaceMatrix);
 
     // Main pass
@@ -95,7 +96,7 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
         Shader& shader = *batch.MaterialPtr->GetShader();
         shader.SetMat4("u_ViewProjection", projection * view);
         shader.SetVec3("u_ViewPos", camera.Position);
-        shader.SetInt("u_InstanceOffset", static_cast<int>(batch.Offset));
+        shader.SetInt("u_InstanceOffset", static_cast<int>(batch.StartIndexInSSBO));
 
         batch.MeshPtr->DrawInstanced(batch.Count);
     }
@@ -138,15 +139,15 @@ void Renderer::CollectInstances(ECS::EntityManager& entityManager)
         InstanceBatch batch;
         batch.MeshPtr = key.first;
         batch.MaterialPtr = key.second;
-        batch.Offset = static_cast<unsigned int>(m_InstanceMatrices.size());
+        batch.StartIndexInSSBO = static_cast<unsigned int>(m_InstanceMatrices.size());
         batch.Count = static_cast<unsigned int>(matrices.size());
         m_Batches.push_back(batch);
 
         m_InstanceMatrices.insert(m_InstanceMatrices.end(), matrices.begin(), matrices.end());
     }
 
-    m_InstanceBuffer->SetData(m_InstanceMatrices.data(), m_InstanceMatrices.size() * sizeof(glm::mat4));
-    m_InstanceBuffer->Bind(0);
+    m_InstanceSSBO->SetData(m_InstanceMatrices.data(), m_InstanceMatrices.size() * sizeof(glm::mat4));
+    m_InstanceSSBO->Bind(0);
 }
 
 void Renderer::RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix)
@@ -159,24 +160,38 @@ void Renderer::RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lig
     m_ShadowDepthInstancedShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
     for (const InstanceBatch& batch : m_Batches)
     {
-        m_ShadowDepthInstancedShader->SetInt("u_InstanceOffset", static_cast<int>(batch.Offset));
+        m_ShadowDepthInstancedShader->SetInt("u_InstanceOffset", static_cast<int>(batch.StartIndexInSSBO));
         batch.MeshPtr->DrawInstanced(batch.Count);
     }
 
     m_ShadowMap->EndRender();
 }
 
-glm::mat4 Renderer::ComputeLightSpaceMatrix(const glm::vec3& lightDirection) const
+glm::mat4 Renderer::ComputeLightSpaceMatrix(const glm::vec3& lightDirection, const Camera& camera) const
 {
-    // Orthographic box around the scene, sized by hand for now
-    constexpr float halfSize = 6.0f;
-    constexpr float distance = 15.0f;
-    const glm::vec3 center(0.0f, 0.5f, -1.0f);
+    constexpr float halfSize = 20.0f;
+    constexpr float distance = 30.0f;
+
+    // The box follows the point where the camera looks at the ground
+    glm::vec3 center = camera.Position;
+    if (camera.Front.y < -0.01f)
+    {
+        center += camera.Front * (-camera.Position.y / camera.Front.y);
+    }
 
     glm::vec3 up = std::abs(lightDirection.y) > 0.99f ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
 
     glm::mat4 lightView = glm::lookAt(center - lightDirection * distance, center, up);
     glm::mat4 lightProjection = glm::ortho(-halfSize, halfSize, -halfSize, halfSize, 0.1f, distance * 2.0f);
+
+    // Move the box only in whole texels, otherwise shadow edges shimmer while it moves
+    glm::vec4 origin = lightProjection * lightView * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+    float texelsPerUnit = m_ShadowMap->GetSize() * 0.5f;
+    glm::vec2 originInTexels = glm::vec2(origin) * texelsPerUnit;
+    glm::vec2 offset = (glm::round(originInTexels) - originInTexels) / texelsPerUnit;
+    lightProjection[3][0] += offset.x;
+    lightProjection[3][1] += offset.y;
+
     return lightProjection * lightView;
 }
 

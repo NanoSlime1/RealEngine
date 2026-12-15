@@ -18,7 +18,7 @@ public:
     void Update(ECS::EntityManager& entityManager, const std::vector<const UnitType*>& types,
                 const glm::vec3& center, int aliveEnemies, float deltaTime);
 
-    float GetCurrentRate() const;
+    float GetSpawnCurrentRate() const;
     float GetCurrentHealth() const;
     float GetElapsedTime() const { return m_ElapsedTime; }
     void Reset() { m_ElapsedTime = 0.0f; m_SpawnAccumulator = 0.0f; }
@@ -40,7 +40,7 @@ public:
     int MaxEnemies = 1500;
 
 private:
-    void SpawnOne(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& center);
+    void SpawnOneEntity(ECS::EntityManager& entityManager, const UnitType& type, const glm::vec3& center);
     const UnitType& PickType(const std::vector<const UnitType*>& types);
 
     float m_ElapsedTime = 0.0f;

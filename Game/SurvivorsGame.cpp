@@ -368,13 +368,17 @@ void SurvivorsGame::UpdatePlayerAim()
 void SurvivorsGame::CreateFloor()
 {    
     auto floorMaterial = std::make_shared<Material>(GetRenderer().GetDefaultShader());
-    floorMaterial->SetFloat("u_HasDiffuseMap", 0.0f);
-    floorMaterial->SetFloat("u_HasSpecularMap", 0.0f);
-    floorMaterial->SetFloat("u_HasNormalMap", 0.0f);
+    floorMaterial->SetTexture("u_Texture1", std::make_shared<Texture>(FileSystem::GetTexturePath("Floor/floor_diffuse.png"), false, true), 0);
+    floorMaterial->SetTexture("u_SpecularMap", std::make_shared<Texture>(FileSystem::GetTexturePath("Floor/floor_specular.png")), 1);
+    floorMaterial->SetTexture("u_NormalMap", std::make_shared<Texture>(FileSystem::GetTexturePath("Floor/floor_normal.png")), 2);
+    floorMaterial->SetFloat("u_HasDiffuseMap", 1.0f);
+    floorMaterial->SetFloat("u_HasSpecularMap", 1.0f);
+    floorMaterial->SetFloat("u_HasNormalMap", 1.0f);
     floorMaterial->SetFloat("u_MixValue", 0.0f);
 
+    // One texture is 5x5 m, so 20 repeats cover the 100 m floor
     auto floor = std::make_shared<GameObject>("Floor");
-    floor->SetMesh(Primitives::CreatePlane(100.0f, glm::vec3(92.0f, 64.0f, 51.0f) / 255.0f));
+    floor->SetMesh(Primitives::CreatePlane(100.0f, glm::vec3(1.0f), 20.0f));
     floor->SetMaterial(floorMaterial);
     floor->transform.Position.y = FloorHeight;
     GetSceneRoot().AddChild(floor);
@@ -424,16 +428,16 @@ void SurvivorsGame::CreateUnitTypes()
     bullet.MaterialAsset->SetVector3("u_Emissive", glm::vec3(1.5f, 0.1f, 0.05f));
     bullet.Speed = 20.0f;
 
-    CreateGlowingSphereType(UnitTypeId::ExperienceGem, glm::vec3(0.1f, 1.0f, 0.4f), 0.075f);
-    CreateGlowingSphereType(UnitTypeId::BigExperienceGem, glm::vec3(0.1f, 0.6f, 1.5f), 0.15f);
-    CreateGlowingSphereType(UnitTypeId::HealthPickup, glm::vec3(1.5f, 0.2f, 0.5f), 0.13f);
-    CreateGlowingSphereType(UnitTypeId::MagnetPickup, glm::vec3(1.5f, 1.2f, 0.1f), 0.15f);
+    CreatePickupType(UnitTypeId::ExperienceGem, glm::vec3(0.1f, 1.0f, 0.4f), 0.075f);
+    CreatePickupType(UnitTypeId::BigExperienceGem, glm::vec3(0.1f, 0.6f, 1.5f), 0.15f);
+    CreatePickupType(UnitTypeId::HealthPickup, glm::vec3(1.5f, 0.2f, 0.5f), 0.13f);
+    CreatePickupType(UnitTypeId::MagnetPickup, glm::vec3(1.5f, 1.2f, 0.1f), 0.15f);
 
     m_Pickups.SetTypes(&GetUnitType(UnitTypeId::ExperienceGem), &GetUnitType(UnitTypeId::BigExperienceGem),
                        &GetUnitType(UnitTypeId::HealthPickup), &GetUnitType(UnitTypeId::MagnetPickup));
 }
 
-void SurvivorsGame::CreateGlowingSphereType(UnitTypeId id, const glm::vec3& glow, float scale)
+void SurvivorsGame::CreatePickupType(UnitTypeId id, const glm::vec3& glow, float scale)
 {
     UnitType& type = GetUnitType(id);
     type.MeshAsset = Primitives::CreateSphere();

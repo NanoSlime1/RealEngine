@@ -53,7 +53,7 @@ namespace Primitives
         return std::make_shared<Mesh>(vertices, indices);
     }
 
-    std::shared_ptr<Mesh> CreatePlane(float size, const glm::vec3& color)
+    std::shared_ptr<Mesh> CreatePlane(float size, const glm::vec3& color, float uvRepeat)
     {
         const float half = size * 0.5f;
         const glm::vec3 corners[4] = {
@@ -70,7 +70,7 @@ namespace Primitives
             Vertex vertex{};
             vertex.Position = corners[i];
             vertex.Color = color;
-            vertex.TexCoords = uvs[i];
+            vertex.TexCoords = uvs[i] * uvRepeat;
             vertex.Normal = glm::vec3(0.0f, 1.0f, 0.0f);
             vertex.Tangent = glm::vec3(1.0f, 0.0f, 0.0f);
             vertex.Bitangent = glm::vec3(0.0f, 0.0f, 1.0f);
