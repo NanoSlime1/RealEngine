@@ -6,6 +6,7 @@ in vec3 v_Normal;
 in vec3 v_WorldPos;
 in mat3 v_TBN;
 in vec4 v_LightSpacePos;
+in float v_Flash;
 
 out vec4 FragColor;
 
@@ -136,6 +137,9 @@ void main()
 
     color += u_Emissive;
 
-    // Lighting is done in linear space, the monitor expects sRGB
-    FragColor = vec4(pow(color, vec3(1.0 / 2.2)), baseColor.a);
+    // Above 1 on purpose, so a hit also catches a bit of bloom
+    color = mix(color, vec3(1.5), v_Flash);
+
+    // Linear HDR, tonemapping and gamma happen in post.frag
+    FragColor = vec4(color, baseColor.a);
 }

@@ -50,7 +50,7 @@ void Editor::Update(float deltaTime, bool canFlyCamera)
 }
 
 void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::EntityManager& entityManager,
-                  DirectionalLight& sun, PointLight& pointLight)
+                  DirectionalLight& sun, PointLight& pointLight, RenderSettings& renderSettings)
 {
     if (!m_IsVisible)
     {
@@ -77,6 +77,10 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
     if (m_ShowEcs)
     {
         m_EcsPanel.Draw(entityManager);
+    }
+    if (m_ShowRenderSettings)
+    {
+        m_RenderSettingsPanel.Draw(renderSettings);
     }
 
     for (CustomPanel& panel : m_CustomPanels)
@@ -124,6 +128,7 @@ void Editor::DrawMenuBar()
             ImGui::MenuItem("Hierarchy", nullptr, &m_ShowHierarchy);
             ImGui::MenuItem("Inspector", nullptr, &m_ShowInspector);
             ImGui::MenuItem("ECS", nullptr, &m_ShowEcs);
+            ImGui::MenuItem("Render Settings", nullptr, &m_ShowRenderSettings);
 
             if (!m_CustomPanels.empty())
             {

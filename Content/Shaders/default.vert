@@ -13,6 +13,7 @@ out vec3 v_Normal;
 out vec3 v_WorldPos;
 out mat3 v_TBN;
 out vec4 v_LightSpacePos;
+out float v_Flash;
 
 uniform mat4 u_MVP;
 uniform mat4 u_Model;
@@ -20,6 +21,9 @@ uniform mat4 u_LightSpaceMatrix;
 
 void main()
 {
+    // Only instanced objects flash, default.frag still expects the value
+    v_Flash = 0.0;
+
     gl_Position = u_MVP * vec4(aPos, 1.0);
     v_Color = aColor;
     v_TexCoord = aTexCoord;

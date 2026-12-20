@@ -10,9 +10,12 @@
 #include "Core/Window.h"
 #include "ECS/EntityManager.h"
 #include "Renderer/Buffers/ShaderStorageBuffer.h"
+#include "Renderer/Buffers/VertexArray.h"
+#include "Renderer/Core/Framebuffer.h"
 #include "Renderer/Core/Material.h"
 #include "Renderer/Core/Mesh.h"
 #include "Renderer/Core/ShadowMap.h"
+#include "Renderer/RenderSettings.h"
 #include "Renderer/Shaders/Shader.h"
 #include "Scene/DirectionalLight.h"
 #include "Scene/GameObject.h"
@@ -32,6 +35,8 @@ public:
     std::shared_ptr<Shader> GetDefaultShader() const { return m_DefaultShader; }
     std::shared_ptr<Shader> GetInstancedShader() const { return m_InstancedShader; }
 
+    RenderSettings& GetSettings() { return m_Settings; }
+
     // Lights for this frame only, up to MaxDynamicLights
     void AddPointLight(const PointLight& light);
 
@@ -41,6 +46,9 @@ private:
     void CollectInstances(ECS::EntityManager& entityManager);
     void RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix);
     void RenderGizmos(const PointLight& pointLight, const glm::mat4& viewProjection);
+    void RenderBloom();
+    void RenderPostProcess();
+    void DrawFullscreenTriangle();
     glm::mat4 ComputeLightSpaceMatrix(const glm::vec3& lightDirection, const Camera& camera) const;
 
 private:
@@ -52,9 +60,23 @@ private:
     std::shared_ptr<Shader> m_ShadowDepthShader;
     std::unique_ptr<ShadowMap> m_ShadowMap;
 
+    // The scene is drawn into the multisampled one in HDR, then resolved into the normal one for post
+    std::unique_ptr<Framebuffer> m_MultisampleFramebuffer;
+    std::unique_ptr<Framebuffer> m_SceneFramebuffer;
+
+    std::shared_ptr<Shader> m_PostShader;
+    // OpenGL needs some VAO bound to draw, even when vertices come from gl_VertexID
+    VertexArray m_EmptyVertexArray;
+
+    // Two half-size buffers, the blur ping-pongs between them
+    std::unique_ptr<Framebuffer> m_BloomFramebuffers[2];
+    std::shared_ptr<Shader> m_BloomBrightShader;
+    std::shared_ptr<Shader> m_BloomBlurShader;
+
     std::shared_ptr<Shader> m_InstancedShader;
     std::shared_ptr<Shader> m_ShadowDepthInstancedShader;
     std::unique_ptr<ShaderStorageBuffer> m_InstanceSSBO;
+    std::unique_ptr<ShaderStorageBuffer> m_InstanceFlashSSBO;
 
     struct InstanceBatch
     {
@@ -65,10 +87,19 @@ private:
         unsigned int Count = 0;
     };
 
+    struct BatchInstances
+    {
+        std::vector<glm::mat4> Matrices;
+        std::vector<float> Flashes;
+    };
+
     // One draw call per mesh + material. Kept between frames to reuse memory
-    std::map<std::pair<Mesh*, Material*>, std::vector<glm::mat4>> m_MatricesByBatch;
+    std::map<std::pair<Mesh*, Material*>, BatchInstances> m_InstancesByBatch;
     std::vector<InstanceBatch> m_Batches;
     std::vector<glm::mat4> m_InstanceMatrices;
+    std::vector<float> m_InstanceFlashes;
 
     std::vector<PointLight> m_DynamicLights;
+
+    RenderSettings m_Settings;
 };

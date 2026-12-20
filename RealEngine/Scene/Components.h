@@ -11,6 +11,9 @@ struct MeshRenderer
 {
     Mesh* MeshPtr = nullptr;
     Material* MaterialPtr = nullptr;
+
+    // 0..1, blends the instance to white, for hit feedback
+    float Flash = 0.0f;
 };
 
 struct Velocity

@@ -32,9 +32,21 @@ Renderer::Renderer()
     m_ShadowDepthShader = LoadShader("shadow_depth.vert", "shadow_depth.frag");
     m_ShadowMap = std::make_unique<ShadowMap>(2048);
 
+    // Real size is set every frame from the window
+    constexpr int msaaSamples = 4;
+    m_MultisampleFramebuffer = std::make_unique<Framebuffer>(1, 1, msaaSamples);
+    m_SceneFramebuffer = std::make_unique<Framebuffer>(1, 1);
+    m_PostShader = LoadShader("post.vert", "post.frag");
+
+    m_BloomFramebuffers[0] = std::make_unique<Framebuffer>(1, 1);
+    m_BloomFramebuffers[1] = std::make_unique<Framebuffer>(1, 1);
+    m_BloomBrightShader = LoadShader("post.vert", "bloom_bright.frag");
+    m_BloomBlurShader = LoadShader("post.vert", "bloom_blur.frag");
+
     m_InstancedShader = LoadShader("instanced.vert", "default.frag");
     m_ShadowDepthInstancedShader = LoadShader("shadow_depth_instanced.vert", "shadow_depth.frag");
     m_InstanceSSBO = std::make_unique<ShaderStorageBuffer>();
+    m_InstanceFlashSSBO = std::make_unique<ShaderStorageBuffer>();
 }
 
 void Renderer::Render(const Camera& camera, const Window& window, const GameObject& sceneRoot,
@@ -51,8 +63,11 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
     RenderShadowMap(sceneRoot, lightSpaceMatrix);
 
     // Main pass
-    glViewport(0, 0, window.GetWidth(), window.GetHeight());
-    glClearColor(0.12f, 0.12f, 0.14f, 1.0f);
+    m_MultisampleFramebuffer->Resize(window.GetWidth(), window.GetHeight());
+    m_SceneFramebuffer->Resize(window.GetWidth(), window.GetHeight());
+    m_MultisampleFramebuffer->Bind();
+    // Linear value, gamma in post.frag brightens it a lot
+    glClearColor(0.01f, 0.01f, 0.013f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     glm::mat4 view = camera.GetViewMatrix();
@@ -103,7 +118,70 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
 
     RenderGizmos(pointLight, projection * view);
 
+    m_MultisampleFramebuffer->ResolveTo(*m_SceneFramebuffer);
+
+    // The fullscreen passes cover every pixel, depth would only get in the way
+    glDisable(GL_DEPTH_TEST);
+    RenderBloom();
+
+    // Back to the window
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, window.GetWidth(), window.GetHeight());
+    RenderPostProcess();
+    glEnable(GL_DEPTH_TEST);
+
     m_DynamicLights.clear();
+}
+
+void Renderer::RenderBloom()
+{
+    // Half size: cheaper, and the blur reaches twice as far
+    int width = m_SceneFramebuffer->GetWidth() / 2;
+    int height = m_SceneFramebuffer->GetHeight() / 2;
+    m_BloomFramebuffers[0]->Resize(width, height);
+    m_BloomFramebuffers[1]->Resize(width, height);
+
+    m_BloomFramebuffers[0]->Bind();
+    m_SceneFramebuffer->BindColorTexture(0);
+    m_BloomBrightShader->Use();
+    m_BloomBrightShader->SetInt("u_SceneTexture", 0);
+    m_BloomBrightShader->SetFloat("u_Threshold", m_Settings.BloomThreshold);
+    DrawFullscreenTriangle();
+
+    // Gaussian blur is separable: horizontal into buffer 1, then vertical back into buffer 0
+    m_BloomBlurShader->Use();
+    m_BloomBlurShader->SetInt("u_Texture", 0);
+    for (int i = 0; i < m_Settings.BloomBlurPasses; ++i)
+    {
+        m_BloomFramebuffers[1]->Bind();
+        m_BloomFramebuffers[0]->BindColorTexture(0);
+        m_BloomBlurShader->SetBool("u_Horizontal", true);
+        DrawFullscreenTriangle();
+
+        m_BloomFramebuffers[0]->Bind();
+        m_BloomFramebuffers[1]->BindColorTexture(0);
+        m_BloomBlurShader->SetBool("u_Horizontal", false);
+        DrawFullscreenTriangle();
+    }
+}
+
+void Renderer::RenderPostProcess()
+{
+    m_SceneFramebuffer->BindColorTexture(0);
+    m_BloomFramebuffers[0]->BindColorTexture(1);
+
+    m_PostShader->Use();
+    m_PostShader->SetInt("u_SceneTexture", 0);
+    m_PostShader->SetInt("u_BloomTexture", 1);
+    m_PostShader->SetFloat("u_BloomStrength", m_Settings.BloomStrength);
+    m_PostShader->SetFloat("u_Exposure", m_Settings.Exposure);
+    DrawFullscreenTriangle();
+}
+
+void Renderer::DrawFullscreenTriangle()
+{
+    m_EmptyVertexArray.Bind();
+    glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
 void Renderer::AddPointLight(const PointLight& light)
@@ -116,22 +194,26 @@ void Renderer::AddPointLight(const PointLight& light)
 
 void Renderer::CollectInstances(ECS::EntityManager& entityManager)
 {
-    for (auto& [key, matrices] : m_MatricesByBatch)
+    for (auto& [key, instances] : m_InstancesByBatch)
     {
-        matrices.clear();
+        instances.Matrices.clear();
+        instances.Flashes.clear();
     }
 
     entityManager.ForEach<Transform, MeshRenderer>([&](Transform& transform, MeshRenderer& renderer)
     {
-        m_MatricesByBatch[{ renderer.MeshPtr, renderer.MaterialPtr }].push_back(transform.GetModelMatrix());
+        BatchInstances& instances = m_InstancesByBatch[{ renderer.MeshPtr, renderer.MaterialPtr }];
+        instances.Matrices.push_back(transform.GetModelMatrix());
+        instances.Flashes.push_back(renderer.Flash);
     });
 
     // All batches in one buffer, each one knows where it starts
     m_InstanceMatrices.clear();
+    m_InstanceFlashes.clear();
     m_Batches.clear();
-    for (const auto& [key, matrices] : m_MatricesByBatch)
+    for (const auto& [key, instances] : m_InstancesByBatch)
     {
-        if (matrices.empty())
+        if (instances.Matrices.empty())
         {
             continue;
         }
@@ -140,14 +222,19 @@ void Renderer::CollectInstances(ECS::EntityManager& entityManager)
         batch.MeshPtr = key.first;
         batch.MaterialPtr = key.second;
         batch.StartIndexInSSBO = static_cast<unsigned int>(m_InstanceMatrices.size());
-        batch.Count = static_cast<unsigned int>(matrices.size());
+        batch.Count = static_cast<unsigned int>(instances.Matrices.size());
         m_Batches.push_back(batch);
 
-        m_InstanceMatrices.insert(m_InstanceMatrices.end(), matrices.begin(), matrices.end());
+        m_InstanceMatrices.insert(m_InstanceMatrices.end(), instances.Matrices.begin(), instances.Matrices.end());
+        m_InstanceFlashes.insert(m_InstanceFlashes.end(), instances.Flashes.begin(), instances.Flashes.end());
     }
 
     m_InstanceSSBO->SetData(m_InstanceMatrices.data(), m_InstanceMatrices.size() * sizeof(glm::mat4));
     m_InstanceSSBO->Bind(0);
+
+    // Same index as the matrix, a separate buffer keeps the shadow shader untouched
+    m_InstanceFlashSSBO->SetData(m_InstanceFlashes.data(), m_InstanceFlashes.size() * sizeof(float));
+    m_InstanceFlashSSBO->Bind(1);
 }
 
 void Renderer::RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix)

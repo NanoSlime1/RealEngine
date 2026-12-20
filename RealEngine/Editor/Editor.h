@@ -11,6 +11,7 @@
 #include "Editor/Panels/ECSPanel.h"
 #include "Editor/Panels/HierarchyPanel.h"
 #include "Editor/Panels/InspectorPanel.h"
+#include "Editor/Panels/RenderSettingsPanel.h"
 #include "Scene/DirectionalLight.h"
 #include "Scene/GameObject.h"
 #include "Scene/PointLight.h"
@@ -27,7 +28,7 @@ public:
     void BeginFrame();
     void Update(float deltaTime, bool canFlyCamera);
     void Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::EntityManager& entityManager,
-              DirectionalLight& sun, PointLight& pointLight);
+              DirectionalLight& sun, PointLight& pointLight, RenderSettings& renderSettings);
     void EndFrame();
 
     Camera& GetCamera() { return m_Camera; }
@@ -51,6 +52,7 @@ private:
     HierarchyPanel m_HierarchyPanel;
     InspectorPanel m_InspectorPanel;
     ECSPanel m_EcsPanel;
+    RenderSettingsPanel m_RenderSettingsPanel;
 
     void DrawMenuBar();
     void DrawShowEditorButton();
@@ -60,6 +62,7 @@ private:
     bool m_ShowHierarchy = true;
     bool m_ShowInspector = true;
     bool m_ShowEcs = true;
+    bool m_ShowRenderSettings = true;
 
     Camera m_Camera{ glm::vec3(0.0f, 0.0f, 5.0f) };
     bool m_IsCameraControlled = false;

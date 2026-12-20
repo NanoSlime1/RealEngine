@@ -71,7 +71,7 @@ void Engine::Run()
         }
         m_SceneRoot->Update(deltaTime);
 
-        m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
+        m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight, m_Renderer->GetSettings());
 
         const Camera& camera = useEditorCamera ? m_Editor.GetCamera() : *m_GameCamera;
         m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);

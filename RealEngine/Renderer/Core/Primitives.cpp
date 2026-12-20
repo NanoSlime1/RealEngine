@@ -7,7 +7,7 @@
 
 namespace Primitives
 {
-    std::shared_ptr<Mesh> CreateSphere(int segments, int rings)
+    std::shared_ptr<Mesh> CreateSphere(const glm::vec3& color, int segments, int rings)
     {
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
@@ -29,7 +29,7 @@ namespace Primitives
 
                 Vertex vertex{};
                 vertex.Position = position;
-                vertex.Color = glm::vec3(1.0f);
+                vertex.Color = color;
                 vertex.TexCoords = glm::vec2(static_cast<float>(segment) / segments, static_cast<float>(ring) / rings);
                 vertex.Normal = position;
                 vertices.push_back(vertex);

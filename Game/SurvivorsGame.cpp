@@ -428,10 +428,11 @@ void SurvivorsGame::CreateUnitTypes()
     bullet.MaterialAsset->SetVector3("u_Emissive", glm::vec3(1.5f, 0.1f, 0.05f));
     bullet.Speed = 20.0f;
 
-    CreatePickupType(UnitTypeId::ExperienceGem, glm::vec3(0.1f, 1.0f, 0.4f), 0.075f);
-    CreatePickupType(UnitTypeId::BigExperienceGem, glm::vec3(0.1f, 0.6f, 1.5f), 0.15f);
-    CreatePickupType(UnitTypeId::HealthPickup, glm::vec3(1.5f, 0.2f, 0.5f), 0.13f);
-    CreatePickupType(UnitTypeId::MagnetPickup, glm::vec3(1.5f, 1.2f, 0.1f), 0.15f);
+    // Linear HDR colors: other channels near zero keep them saturated after gamma
+    CreatePickupType(UnitTypeId::ExperienceGem, glm::vec3(0.0f, 2.0f, 0.08f), 0.075f);
+    CreatePickupType(UnitTypeId::BigExperienceGem, glm::vec3(0.0f, 0.1f, 2.0f), 0.15f);
+    CreatePickupType(UnitTypeId::HealthPickup, glm::vec3(2.0f, 0.02f, 0.15f), 0.13f);
+    CreatePickupType(UnitTypeId::MagnetPickup, glm::vec3(2.0f, 0.7f, 0.0f), 0.15f);
 
     m_Pickups.SetTypes(&GetUnitType(UnitTypeId::ExperienceGem), &GetUnitType(UnitTypeId::BigExperienceGem),
                        &GetUnitType(UnitTypeId::HealthPickup), &GetUnitType(UnitTypeId::MagnetPickup));
@@ -440,7 +441,8 @@ void SurvivorsGame::CreateUnitTypes()
 void SurvivorsGame::CreatePickupType(UnitTypeId id, const glm::vec3& glow, float scale)
 {
     UnitType& type = GetUnitType(id);
-    type.MeshAsset = Primitives::CreateSphere();
+    // Dark base, so the sun doesn't wash the glow out to white
+    type.MeshAsset = Primitives::CreateSphere(glm::vec3(0.02f));
     type.MaterialAsset = std::make_shared<Material>(GetRenderer().GetInstancedShader());
     type.MaterialAsset->SetFloat("u_HasDiffuseMap", 0.0f);
     type.MaterialAsset->SetFloat("u_HasSpecularMap", 0.0f);

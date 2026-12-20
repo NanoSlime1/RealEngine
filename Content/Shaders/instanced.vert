@@ -12,12 +12,18 @@ layout(std430, binding = 0) readonly buffer Instances
     mat4 Models[];
 };
 
+layout(std430, binding = 1) readonly buffer InstanceFlashes
+{
+    float Flashes[];
+};
+
 out vec3 v_Color;
 out vec2 v_TexCoord;
 out vec3 v_Normal;
 out vec3 v_WorldPos;
 out mat3 v_TBN;
 out vec4 v_LightSpacePos;
+out float v_Flash;
 
 uniform mat4 u_LightSpaceMatrix;
 // Start of this batch in Models
@@ -27,6 +33,7 @@ uniform mat4 u_ViewProjection;
 void main()
 {
     mat4 model = Models[u_InstanceOffset + gl_InstanceID];
+    v_Flash = Flashes[u_InstanceOffset + gl_InstanceID];
     v_WorldPos = vec3(model * vec4(aPos, 1.0));
     gl_Position = u_ViewProjection * vec4(v_WorldPos, 1.0);
 
