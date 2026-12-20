@@ -1,5 +1,6 @@
 #include "ProjectileSystem.h"
 
+#include "Core/Profiler.h"
 #include "ECS/EntityManager.h"
 #include "GameComponents.h"
 #include "Scene/Components.h"
@@ -27,6 +28,8 @@ void ProjectileSystem::Spawn(ECS::EntityManager& entityManager, const UnitType& 
 
 void ProjectileSystem::Update(ECS::EntityManager& entityManager, const CrowdMovementSystem& crowd, float deltaTime)
 {
+    PROFILE_SCOPE("Projectiles");
+
     m_ToDestroy.clear();
     m_HitEnemies.clear();
     m_HitPositions.clear();

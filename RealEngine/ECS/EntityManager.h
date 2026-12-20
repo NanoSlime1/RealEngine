@@ -1,8 +1,11 @@
 ﻿#pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <execution>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <vector>
 
 #include "ECS/Archetype.h"
@@ -38,6 +41,10 @@ namespace ECS
         
         template <typename... Ts, typename Func>
         void ForEach(Func func);
+        
+        // func runs on many threads at once, so it must only write to its own entity's components
+        template <typename... Ts, typename Func>
+        void ParallelForEach(Func func);
         
     private:
         struct EntityRecord
@@ -135,6 +142,33 @@ namespace ECS
             {
                 func(std::get<Ts*>(columns)[row]...);
             }
+        }
+    }
+    template <typename... Ts, typename Func>
+    void EntityManager::ParallelForEach(Func func)
+    {
+        const std::vector<ComponentTypeId> required = { GetComponentTypeId<Ts>()... };
+
+        int firstIndex = 0;
+        std::vector<uint32_t> rows;
+        for (const std::unique_ptr<Archetype>& archetype : m_Archetypes)
+        {
+            if (!archetype->HasAll(required))
+            {
+                continue;
+            }
+
+            std::tuple<Ts*...> columns = { archetype->GetColumn<Ts>()... };
+
+            rows.resize(archetype->GetEntitiesSize());
+            std::iota(rows.begin(), rows.end(), 0u);
+
+            std::for_each(std::execution::par, rows.begin(), rows.end(), [&](uint32_t row)
+            {
+                func(firstIndex + static_cast<int>(row), std::get<Ts*>(columns)[row]...);
+            });
+
+            firstIndex += static_cast<int>(rows.size());
         }
     }
 }

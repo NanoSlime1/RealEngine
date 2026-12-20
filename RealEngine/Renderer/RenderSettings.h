@@ -3,6 +3,8 @@
 // Values the renderer reads every frame, so they can be changed live from the editor
 struct RenderSettings
 {
+    bool VSync = true;
+
     float Exposure = 1.0f;
 
     float BloomThreshold = 1.0f;

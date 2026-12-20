@@ -79,6 +79,8 @@ private:
     GameHUD m_HUD;
     bool m_IsGameOver = false;
     bool m_IsPausedByPlayer = false;
+    // Stress test: enemies can't hurt the player
+    bool m_IsInvincible = false;
 
     int m_Level = 1;
     float m_Experience = 0.0f;

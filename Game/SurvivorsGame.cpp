@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <string>
 
 #include <imgui.h>
 
+#include "Core/Profiler.h"
 #include "GameComponents.h"
 #include "Player.h"
 #include "Core/Engine.h"
@@ -134,6 +136,13 @@ void SurvivorsGame::OnUpdate(float deltaTime)
 
 void SurvivorsGame::ApplyEnemyDamage(float deltaTime)
 {
+    PROFILE_SCOPE("Enemy Damage");
+
+    if (m_IsInvincible)
+    {
+        return;
+    }
+
     const glm::vec3& playerPosition = m_Player->transform.Position;
     const std::vector<glm::vec3>& enemyPositions = m_CrowdMovement.GetPositions();
 
@@ -153,6 +162,8 @@ void SurvivorsGame::ApplyEnemyDamage(float deltaTime)
 
 void SurvivorsGame::FadeHitFlash(float deltaTime)
 {
+    PROFILE_SCOPE("Hit Flash");
+
     GetEntityManager().ForEach<MeshRenderer>([&](MeshRenderer& renderer)
     {
         renderer.Flash = glm::max(renderer.Flash - m_HitFlashFadeSpeed * deltaTime, 0.0f);
@@ -161,6 +172,8 @@ void SurvivorsGame::FadeHitFlash(float deltaTime)
 
 void SurvivorsGame::DrawHUD()
 {
+    PROFILE_SCOPE("HUD");
+
     float survivedTime = m_EnemySpawner.GetElapsedTime();
     int kills = m_Projectiles.GetKillCount();
 
@@ -296,6 +309,23 @@ void SurvivorsGame::DrawPlayerDebugUI()
         AddExperience(5.0f);
     }
 
+    ImGui::SeparatorText("Stress test");
+    ImGui::Text("Enemies: %d", static_cast<int>(m_CrowdMovement.GetEntities().size()));
+    ImGui::Checkbox("Invincible", &m_IsInvincible);
+    ImGui::SliderInt("Max enemies", &m_EnemySpawner.MaxEnemies, 100, 20000);
+
+    for (int count : { 500, 2000, 5000 })
+    {
+        ImGui::PushID(count);
+        if (ImGui::Button(("+" + std::to_string(count)).c_str()))
+        {
+            m_EnemySpawner.SpawnMany(GetEntityManager(), m_EnemyTypes, m_Player->transform.Position, count);
+        }
+        ImGui::PopID();
+        ImGui::SameLine();
+    }
+    ImGui::NewLine();
+
     ImGui::End();
 }
 
@@ -342,6 +372,8 @@ void SurvivorsGame::ResetProgress()
 
 void SurvivorsGame::UpdateShooting(float deltaTime)
 {
+    PROFILE_SCOPE("Shooting");
+
     m_FireCooldown -= deltaTime;
 
     // Don't shoot when clicking on UI

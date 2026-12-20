@@ -29,6 +29,10 @@ public:
 
     bool ShouldClose() const;
     void SwapBuffers() const;
+
+    // On: SwapBuffers waits for the monitor, FPS is capped at its refresh rate
+    void SetVSync(bool enabled);
+    bool IsVSync() const { return m_IsVSync; }
     static void PollEvents();
 
     GLFWwindow* GetNative() const { return m_Handle; }
@@ -42,4 +46,5 @@ private:
 private:
     GLFWwindow* m_Handle = nullptr;
     bool m_IsGlfwInitialized = false;
+    bool m_IsVSync = true;
 };

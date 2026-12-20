@@ -3,6 +3,7 @@
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 
+#include "Core/Profiler.h"
 #include "ECS/EntityManager.h"
 #include "GameComponents.h"
 #include "Scene/Components.h"
@@ -11,6 +12,8 @@
 void EnemySpawnSystem::Update(ECS::EntityManager& entityManager, const std::vector<const UnitType*>& types,
                               const glm::vec3& center, int aliveEnemies, float deltaTime)
 {
+    PROFILE_SCOPE("Enemy Spawn");
+
     m_ElapsedTime += deltaTime;
     m_SpawnAccumulator += GetSpawnCurrentRate() * deltaTime;
 
@@ -26,6 +29,20 @@ void EnemySpawnSystem::Update(ECS::EntityManager& entityManager, const std::vect
 
         SpawnOneEntity(entityManager, PickType(types), center);
         ++aliveEnemies;
+    }
+}
+
+void EnemySpawnSystem::SpawnMany(ECS::EntityManager& entityManager, const std::vector<const UnitType*>& types,
+                                 const glm::vec3& center, int count)
+{
+    if (types.empty())
+    {
+        return;
+    }
+
+    for (int i = 0; i < count; ++i)
+    {
+        SpawnOneEntity(entityManager, PickType(types), center);
     }
 }
 

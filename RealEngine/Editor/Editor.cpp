@@ -82,6 +82,10 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
     {
         m_RenderSettingsPanel.Draw(renderSettings);
     }
+    if (m_ShowProfiler)
+    {
+        m_ProfilerPanel.Draw();
+    }
 
     for (CustomPanel& panel : m_CustomPanels)
     {
@@ -129,6 +133,7 @@ void Editor::DrawMenuBar()
             ImGui::MenuItem("Inspector", nullptr, &m_ShowInspector);
             ImGui::MenuItem("ECS", nullptr, &m_ShowEcs);
             ImGui::MenuItem("Render Settings", nullptr, &m_ShowRenderSettings);
+            ImGui::MenuItem("Profiler", nullptr, &m_ShowProfiler);
 
             if (!m_CustomPanels.empty())
             {

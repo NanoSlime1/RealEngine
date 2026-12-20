@@ -23,6 +23,10 @@ public:
     float GetElapsedTime() const { return m_ElapsedTime; }
     void Reset() { m_ElapsedTime = 0.0f; m_SpawnAccumulator = 0.0f; }
 
+    // For stress tests, ignores MaxEnemies
+    void SpawnMany(ECS::EntityManager& entityManager, const std::vector<const UnitType*>& types,
+                   const glm::vec3& center, int count);
+
     // Enemies per second and Grow speed
     float StartRate = 2.0f;
     float RateGrowth = 0.1f;

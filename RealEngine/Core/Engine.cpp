@@ -1,6 +1,8 @@
-﻿#include <glad/glad.h>
+#include <glad/glad.h>
 #include "Engine.h"
+
 #include "Core/InputSystem.h"
+#include "Core/Profiler.h"
 
 Engine::Engine(const WindowSettings& windowSettings)
     : m_WindowSettings(windowSettings),
@@ -60,24 +62,50 @@ void Engine::Run()
         
         m_LastFrameTime = currentFrameTime;
 
-        ProcessInput();
+        Profiler::BeginFrame();
+        {
+            PROFILE_SCOPE("Input");
+            ProcessInput();
+        }
         m_Editor.BeginFrame();
 
         bool useEditorCamera = IsEditorCameraActive();
         m_Editor.Update(deltaTime, useEditorCamera);
         if (m_Game)
         {
+            PROFILE_SCOPE("Game Update");
             m_Game->OnUpdate(deltaTime);
         }
-        m_SceneRoot->Update(deltaTime);
+        {
+            PROFILE_SCOPE("Scene Update");
+            m_SceneRoot->Update(deltaTime);
+        }
+        {
+            PROFILE_SCOPE("Editor UI");
+            m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight, m_Renderer->GetSettings());
+        }
+        // The setting lives with the other render settings, but the window owns the swap
+        bool wantsVSync = m_Renderer->GetSettings().VSync;
+        if (wantsVSync != m_Window.IsVSync())
+        {
+            m_Window.SetVSync(wantsVSync);
+        }
 
-        m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight, m_Renderer->GetSettings());
-
-        const Camera& camera = GetActiveCamera();
-        m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
-        m_Editor.EndFrame();
-
-        m_Window.SwapBuffers();
+        {
+            PROFILE_SCOPE("Render");
+            const Camera& camera = GetActiveCamera();
+            m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
+        }
+        {
+            PROFILE_SCOPE("ImGui Render");
+            m_Editor.EndFrame();
+        }
+        {
+            // With vsync on the CPU waits here for the monitor, that is idle time, not work
+            PROFILE_SCOPE("Swap Buffers");
+            m_Window.SwapBuffers();
+        }
+        Profiler::EndFrame();
     }
 }
 

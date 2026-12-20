@@ -12,6 +12,7 @@
 #include "Renderer/Buffers/ShaderStorageBuffer.h"
 #include "Renderer/Buffers/VertexArray.h"
 #include "Renderer/Core/Framebuffer.h"
+#include "Renderer/Core/GpuProfiler.h"
 #include "Renderer/Core/Material.h"
 #include "Renderer/Core/Mesh.h"
 #include "Renderer/Core/ShadowMap.h"
@@ -45,6 +46,9 @@ public:
 private:
     void CollectInstances(ECS::EntityManager& entityManager);
     void RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix);
+    void RenderScenePass(const Camera& camera, const Window& window, const GameObject& sceneRoot,
+                         const DirectionalLight& sun, const PointLight& pointLight,
+                         const glm::vec3& lightDirection, const glm::mat4& lightSpaceMatrix);
     void RenderGizmos(const PointLight& pointLight, const glm::mat4& viewProjection);
     void RenderBloom();
     void RenderPostProcess();
@@ -102,4 +106,5 @@ private:
     std::vector<PointLight> m_DynamicLights;
 
     RenderSettings m_Settings;
+    GpuProfiler m_GpuProfiler;
 };

@@ -11,6 +11,7 @@
 #include "Editor/Panels/ECSPanel.h"
 #include "Editor/Panels/HierarchyPanel.h"
 #include "Editor/Panels/InspectorPanel.h"
+#include "Editor/Panels/ProfilerPanel.h"
 #include "Editor/Panels/RenderSettingsPanel.h"
 #include "Scene/DirectionalLight.h"
 #include "Scene/GameObject.h"
@@ -53,6 +54,7 @@ private:
     InspectorPanel m_InspectorPanel;
     ECSPanel m_EcsPanel;
     RenderSettingsPanel m_RenderSettingsPanel;
+    ProfilerPanel m_ProfilerPanel;
 
     void DrawMenuBar();
     void DrawShowEditorButton();
@@ -63,6 +65,7 @@ private:
     bool m_ShowInspector = true;
     bool m_ShowEcs = true;
     bool m_ShowRenderSettings = true;
+    bool m_ShowProfiler = true;
 
     Camera m_Camera{ glm::vec3(0.0f, 0.0f, 5.0f) };
     bool m_IsCameraControlled = false;

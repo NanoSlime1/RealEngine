@@ -1,5 +1,6 @@
 #include "PickupSystem.h"
 
+#include "Core/Profiler.h"
 #include "ECS/EntityManager.h"
 #include "Scene/Components.h"
 #include "UnitType.h"
@@ -51,6 +52,8 @@ void PickupSystem::Spawn(ECS::EntityManager& entityManager, const UnitType& type
 
 PickupResult PickupSystem::Update(ECS::EntityManager& entityManager, const glm::vec3& playerPosition, float deltaTime)
 {
+    PROFILE_SCOPE("Pickups");
+
     m_ToDestroy.clear();
     PickupResult result;
     bool magnetPicked = false;

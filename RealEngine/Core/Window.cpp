@@ -44,6 +44,7 @@ bool Window::Create(const WindowSettings& settings)
         return false;
     }
 
+    SetVSync(true);
     return true;
 }
 
@@ -79,6 +80,13 @@ bool Window::ShouldClose() const
 void Window::SwapBuffers() const
 {
     glfwSwapBuffers(m_Handle);
+}
+
+void Window::SetVSync(bool enabled)
+{
+    // Applies to the current context, which is this window's
+    glfwSwapInterval(enabled ? 1 : 0);
+    m_IsVSync = enabled;
 }
 
 void Window::PollEvents()

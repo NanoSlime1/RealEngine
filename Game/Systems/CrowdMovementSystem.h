@@ -37,5 +37,4 @@ private:
     SpatialGrid m_Grid{ 1.0f };
     std::vector<glm::vec3> m_Positions;
     std::vector<ECS::Entity> m_Entities;
-    std::vector<int> m_Neighbors;
 };

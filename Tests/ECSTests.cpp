@@ -151,3 +151,33 @@ TEST(RemoveComponentKeepsOthers)
     CHECK(Test::NearlyEqual(pos1.X, 5.0f));
     CHECK(Test::NearlyEqual(pos1.Y, 6.0f));
 }
+
+TEST(ParallelForEachGivesForEachIndices)
+{
+    ECS::EntityManager manager;
+
+    // Two archetypes, so the index has to continue from one to the next
+    for (int i = 0; i < 1000; ++i)
+    {
+        ECS::Entity entity = manager.CreateEntity();
+        manager.AddComponent<Position>(entity, { static_cast<float>(i), 0.0f });
+        if (i % 3 == 0)
+        {
+            manager.AddComponent<Velocity>(entity);
+        }
+    }
+
+    std::vector<float> expected;
+    manager.ForEach<Position>([&](Position& pos)
+    {
+        expected.push_back(pos.X);
+    });
+
+    std::vector<float> visited(expected.size(), -1.0f);
+    manager.ParallelForEach<Position>([&](int index, Position& pos)
+    {
+        visited[index] = pos.X;
+    });
+
+    CHECK(visited == expected);
+}

@@ -6,6 +6,7 @@
 
 #include "Core/Utils/FileSystem.h"
 #include "Renderer/Core/Primitives.h"
+#include "Core/Profiler.h"
 #include "Scene/Components.h"
 
 namespace
@@ -56,13 +57,51 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
         ? glm::normalize(sun.Direction)
         : glm::vec3(0.0f, -1.0f, 0.0f);
 
-    CollectInstances(entityManager);
+    m_GpuProfiler.BeginFrame();
 
-    // Shadow pass
+    {
+        PROFILE_SCOPE("Collect Instances");
+        CollectInstances(entityManager);
+    }
+
     glm::mat4 lightSpaceMatrix = ComputeLightSpaceMatrix(lightDirection, camera);
-    RenderShadowMap(sceneRoot, lightSpaceMatrix);
+    {
+        PROFILE_SCOPE("Shadow Pass");
+        GpuPassScope gpuPass(m_GpuProfiler, "Shadow Pass");
+        RenderShadowMap(sceneRoot, lightSpaceMatrix);
+    }
 
-    // Main pass
+    {
+        PROFILE_SCOPE("Scene Pass");
+        GpuPassScope gpuPass(m_GpuProfiler, "Scene Pass");
+        RenderScenePass(camera, window, sceneRoot, sun, pointLight, lightDirection, lightSpaceMatrix);
+    }
+
+    // The fullscreen passes cover every pixel, depth would only get in the way
+    glDisable(GL_DEPTH_TEST);
+    {
+        PROFILE_SCOPE("Bloom");
+        GpuPassScope gpuPass(m_GpuProfiler, "Bloom");
+        RenderBloom();
+    }
+    {
+        PROFILE_SCOPE("Post Process");
+        GpuPassScope gpuPass(m_GpuProfiler, "Post Process");
+
+        // Back to the window
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, window.GetWidth(), window.GetHeight());
+        RenderPostProcess();
+    }
+    glEnable(GL_DEPTH_TEST);
+
+    m_DynamicLights.clear();
+}
+
+void Renderer::RenderScenePass(const Camera& camera, const Window& window, const GameObject& sceneRoot,
+                               const DirectionalLight& sun, const PointLight& pointLight,
+                               const glm::vec3& lightDirection, const glm::mat4& lightSpaceMatrix)
+{
     m_MultisampleFramebuffer->Resize(window.GetWidth(), window.GetHeight());
     m_SceneFramebuffer->Resize(window.GetWidth(), window.GetHeight());
     m_MultisampleFramebuffer->Bind();
@@ -119,18 +158,6 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
     RenderGizmos(pointLight, projection * view);
 
     m_MultisampleFramebuffer->ResolveTo(*m_SceneFramebuffer);
-
-    // The fullscreen passes cover every pixel, depth would only get in the way
-    glDisable(GL_DEPTH_TEST);
-    RenderBloom();
-
-    // Back to the window
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, window.GetWidth(), window.GetHeight());
-    RenderPostProcess();
-    glEnable(GL_DEPTH_TEST);
-
-    m_DynamicLights.clear();
 }
 
 void Renderer::RenderBloom()

@@ -8,7 +8,11 @@ SpatialGrid::SpatialGrid(float cellSize)
 
 void SpatialGrid::Clear()
 {
-    m_Cells.clear();
+    // Empty the cells but keep them, so the next rebuild reuses their memory instead of allocating thousands of vectors
+    for (auto& [key, indices] : m_Cells)
+    {
+        indices.clear();
+    }
 }
 
 void SpatialGrid::Insert(int index, const glm::vec3& position)

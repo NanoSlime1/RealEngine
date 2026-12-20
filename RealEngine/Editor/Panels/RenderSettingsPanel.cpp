@@ -11,6 +11,11 @@ void RenderSettingsPanel::Draw(RenderSettings& settings)
     ImGui::SetNextWindowSize(ImVec2(340.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Render Settings");
 
+    ImGui::SeparatorText("Display");
+    ImGui::Checkbox("VSync", &settings.VSync);
+    ImGui::SameLine();
+    ImGui::TextDisabled("off to see the real FPS");
+
     ImGui::SeparatorText("Tonemapping");
     ImGui::SliderFloat("Exposure", &settings.Exposure, 0.1f, 5.0f);
 

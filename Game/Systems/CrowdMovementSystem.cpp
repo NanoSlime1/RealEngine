@@ -1,5 +1,6 @@
 #include "CrowdMovementSystem.h"
 
+#include "Core/Profiler.h"
 #include "ECS/EntityManager.h"
 #include "GameComponents.h"
 #include "Scene/Components.h"
@@ -8,12 +9,24 @@
 
 void CrowdMovementSystem::Update(ECS::EntityManager& entityManager, const glm::vec3& playerPosition, float deltaTime)
 {
-    RebuildGrid(entityManager);
-    UpdateVelocities(entityManager, playerPosition, deltaTime);
-    ApplyVelocities(entityManager, deltaTime);
-    
-    RebuildGrid(entityManager);
-    ResolveOverlaps(entityManager);
+    PROFILE_SCOPE("Crowd");
+
+    {
+        PROFILE_SCOPE("Rebuild Grid");
+        RebuildGrid(entityManager);
+    }
+    {
+        PROFILE_SCOPE("Update Velocities");
+        UpdateVelocities(entityManager, playerPosition, deltaTime);
+    }
+    {
+        PROFILE_SCOPE("Apply Velocities");
+        ApplyVelocities(entityManager, deltaTime);
+    }
+    {
+        PROFILE_SCOPE("Resolve Overlaps");
+        ResolveOverlaps(entityManager);
+    }
 }
 
 void CrowdMovementSystem::RebuildGrid(ECS::EntityManager& entityManager)
@@ -32,13 +45,14 @@ void CrowdMovementSystem::RebuildGrid(ECS::EntityManager& entityManager)
 
 void CrowdMovementSystem::UpdateVelocities(ECS::EntityManager& entityManager, const glm::vec3& playerPosition, float deltaTime)
 {
-    int index = 0;
-    entityManager.ForEach<Transform, Velocity, Enemy>([&](Transform& entityTransform, Velocity& velocity, Enemy& enemy)
+    entityManager.ParallelForEach<Transform, Velocity, Enemy>([&](int index, Transform& entityTransform, Velocity& velocity, Enemy& enemy)
     {
-        m_Grid.QueryNeighbors(entityTransform.Position, m_Neighbors);
+        // One list per thread, a shared one would be filled by several threads at once
+        thread_local std::vector<int> neighbors;
+        m_Grid.QueryNeighbors(entityTransform.Position, neighbors);
 
         glm::vec3 separation(0.0f);
-        for (int i : m_Neighbors)
+        for (int i : neighbors)
         {
             if (i == index)
             {
@@ -74,16 +88,17 @@ void CrowdMovementSystem::UpdateVelocities(ECS::EntityManager& entityManager, co
         // Change speed smoothly, no snapping
         float blend = glm::min(1.0f, 10.0f * deltaTime);
         velocity.Value = glm::mix(velocity.Value, desiredVelocity, blend);
-
-        ++index;
     });
 }
 
 void CrowdMovementSystem::ApplyVelocities(ECS::EntityManager& entityManager, float deltaTime)
 {
-    entityManager.ForEach<Transform, Velocity, Enemy>([&](Transform& entityTransform, Velocity& velocity, Enemy& enemy)
+    // The grid is not rebuilt after this. Enemies move a few cm per frame, so its cells stay close enough,
+    // only m_Positions gets the new positions
+    entityManager.ParallelForEach<Transform, Velocity, Enemy>([&](int index, Transform& entityTransform, Velocity& velocity, Enemy& enemy)
     {
         entityTransform.Position += velocity.Value * deltaTime;
+        m_Positions[index] = entityTransform.Position;
 
         // Skip tiny speeds, they make it flicker
         if (glm::length(glm::vec2(velocity.Value.x, velocity.Value.z)) > 0.05f)
@@ -95,14 +110,14 @@ void CrowdMovementSystem::ApplyVelocities(ECS::EntityManager& entityManager, flo
 
 void CrowdMovementSystem::ResolveOverlaps(ECS::EntityManager& entityManager)
 {
-    int index = 0;
-    entityManager.ForEach<Transform, Velocity, Enemy>([&](Transform& entityTransform, Velocity& velocity, Enemy& enemy)
+    entityManager.ParallelForEach<Transform, Velocity, Enemy>([&](int index, Transform& entityTransform, Velocity& velocity, Enemy& enemy)
     {
+        thread_local std::vector<int> neighbors;
         const glm::vec3& position = m_Positions[index];
-        m_Grid.QueryNeighbors(position, m_Neighbors);
+        m_Grid.QueryNeighbors(position, neighbors);
 
         glm::vec3 correction(0.0f);
-        for (int i : m_Neighbors)
+        for (int i : neighbors)
         {
             if (i == index)
             {
@@ -123,6 +138,5 @@ void CrowdMovementSystem::ResolveOverlaps(ECS::EntityManager& entityManager)
         }
 
         entityTransform.Position += correction;
-        ++index;
     });
 }
