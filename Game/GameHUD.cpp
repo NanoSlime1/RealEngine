@@ -66,6 +66,12 @@ void GameHUD::DrawWorldHealthBar(const glm::mat4& viewProjection, const glm::vec
         return;
     }
 
+    // Past the far plane, the enemy itself isn't drawn
+    if (ndc.z > 1.0f)
+    {
+        return;
+    }
+
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImVec2 center(viewport->Pos.x + (ndc.x * 0.5f + 0.5f) * viewport->Size.x,
                   viewport->Pos.y + (0.5f - ndc.y * 0.5f) * viewport->Size.y);
@@ -150,4 +156,38 @@ bool GameHUD::DrawGameOver(float survivedTime, int kills)
     ImGui::End();
 
     return restartPressed;
+}
+
+PauseMenuAction GameHUD::DrawPauseMenu()
+{
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowBgAlpha(0.85f);
+    ImGui::Begin("##Pause", nullptr, HudFlags);
+
+    ImGui::SetWindowFontScale(2.5f);
+    ImGui::Text("PAUSED");
+    ImGui::SetWindowFontScale(1.3f);
+    ImGui::Spacing();
+
+    PauseMenuAction action = PauseMenuAction::None;
+    if (ImGui::Button("Resume", ImVec2(-1.0f, 0.0f)))
+    {
+        action = PauseMenuAction::Resume;
+    }
+    if (ImGui::Button("Restart", ImVec2(-1.0f, 0.0f)))
+    {
+        action = PauseMenuAction::Restart;
+    }
+    if (ImGui::Button("Quit", ImVec2(-1.0f, 0.0f)))
+    {
+        action = PauseMenuAction::Quit;
+    }
+    ImGui::TextDisabled("Esc to resume");
+
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::End();
+
+    return action;
 }

@@ -25,6 +25,8 @@ public:
     ECS::EntityManager& GetEntityManager();
     void SetGameCamera(Camera* camera);
     bool IsEditorCameraActive();
+    const Camera& GetActiveCamera();
+    void Quit();
 
 private:
     friend class Engine;

@@ -70,9 +70,15 @@ void SurvivorsGame::OnUpdate(float deltaTime)
         m_IsGameOver = true;
     }
 
+    // Esc pauses only normal play, game over and level up already have their own menu
+    if (InputSystem::IsKeyJustPressed(GLFW_KEY_ESCAPE) && !m_IsGameOver && !m_IsChoosingUpgrade)
+    {
+        m_IsPausedByPlayer = !m_IsPausedByPlayer;
+    }
+
     // With the editor camera on, input goes to it
     bool canControl = !IsEditorCameraActive();
-    bool isPaused = m_IsGameOver || m_IsChoosingUpgrade;
+    bool isPaused = m_IsGameOver || m_IsChoosingUpgrade || m_IsPausedByPlayer;
     m_Player->SetInputEnabled(canControl && !isPaused);
     
     if (!isPaused)
@@ -84,7 +90,15 @@ void SurvivorsGame::OnUpdate(float deltaTime)
         }
 
         m_CrowdMovement.Update(GetEntityManager(), m_Player->transform.Position, deltaTime);
+        float healthBefore = m_Player->GetHealth();
         ApplyEnemyDamage(deltaTime);
+        float damageTaken = healthBefore - m_Player->GetHealth();
+        if (damageTaken > 0.0f)
+        {
+            // Contact damage comes in tiny pieces every frame, so shake by damage per second
+            float damagePerSecond = damageTaken / deltaTime;
+            m_CameraController.KeepShakeAtLeast(damagePerSecond * m_ShakePerDamagePerSecond);
+        }
 
         if (canControl)
         {
@@ -92,6 +106,7 @@ void SurvivorsGame::OnUpdate(float deltaTime)
             UpdateShooting(deltaTime);
         }
 
+        FadeHitFlash(deltaTime);
         m_Projectiles.Update(GetEntityManager(), m_CrowdMovement, deltaTime);
 
         m_Pickups.SpawnDrops(GetEntityManager(), m_Projectiles.GetDeathPositions());
@@ -136,6 +151,14 @@ void SurvivorsGame::ApplyEnemyDamage(float deltaTime)
     }
 }
 
+void SurvivorsGame::FadeHitFlash(float deltaTime)
+{
+    GetEntityManager().ForEach<MeshRenderer>([&](MeshRenderer& renderer)
+    {
+        renderer.Flash = glm::max(renderer.Flash - m_HitFlashFadeSpeed * deltaTime, 0.0f);
+    });
+}
+
 void SurvivorsGame::DrawHUD()
 {
     float survivedTime = m_EnemySpawner.GetElapsedTime();
@@ -144,7 +167,8 @@ void SurvivorsGame::DrawHUD()
     m_HUD.DrawStats(m_Player->GetHealth(), m_Player->GetMaxHealth(), survivedTime, kills,
                     m_Level, m_Experience, GetExperienceToNextLevel());
     
-    const Camera& camera = m_CameraController.GetCamera();
+    // Bars must match what is on screen, also with the editor camera
+    const Camera& camera = GetActiveCamera();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     glm::mat4 viewProjection = camera.GetProjectionMatrix(viewport->Size.x / viewport->Size.y) * camera.GetViewMatrix();
 
@@ -173,6 +197,24 @@ void SurvivorsGame::DrawHUD()
     if (m_IsGameOver && m_HUD.DrawGameOver(survivedTime, kills))
     {
         Restart();
+    }
+
+    if (m_IsPausedByPlayer)
+    {
+        switch (m_HUD.DrawPauseMenu())
+        {
+        case PauseMenuAction::Resume:
+            m_IsPausedByPlayer = false;
+            break;
+        case PauseMenuAction::Restart:
+            Restart();
+            break;
+        case PauseMenuAction::Quit:
+            Quit();
+            break;
+        default:
+            break;
+        }
     }
 }
 
@@ -282,6 +324,7 @@ void SurvivorsGame::Restart()
     ResetProgress();
 
     m_IsGameOver = false;
+    m_IsPausedByPlayer = false;
 }
 
 void SurvivorsGame::ResetProgress()

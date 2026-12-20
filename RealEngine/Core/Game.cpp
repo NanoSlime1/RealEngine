@@ -27,3 +27,13 @@ bool Game::IsEditorCameraActive()
 {
     return GetEngine().IsEditorCameraActive();
 }
+
+const Camera& Game::GetActiveCamera()
+{
+    return GetEngine().GetActiveCamera();
+}
+
+void Game::Quit()
+{
+    GetEngine().Quit();
+}

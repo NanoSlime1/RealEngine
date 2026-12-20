@@ -33,7 +33,12 @@ public:
     void SetGameCamera(Camera* camera) { m_GameCamera = camera; }
     
     // No game camera means the editor camera is used
+    // Ends the main loop after this frame
+    void Quit() { m_IsRunning = false; }
+
     bool IsEditorCameraActive() const { return !m_GameCamera || m_Editor.IsUsingEditorCamera(); }
+    // The camera the frame is rendered with
+    Camera& GetActiveCamera() { return IsEditorCameraActive() ? m_Editor.GetCamera() : *m_GameCamera; }
 
 private:
     void ProcessInput();

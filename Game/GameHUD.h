@@ -5,6 +5,14 @@
 
 #include "Upgrades.h"
 
+enum class PauseMenuAction
+{
+    None,
+    Resume,
+    Restart,
+    Quit
+};
+
 // Game UI on top of the scene. ImGui for now, kept in one class so it's easy to swap later
 class GameHUD
 {
@@ -20,4 +28,6 @@ public:
 
     // Returns true when Restart was pressed
     bool DrawGameOver(float survivedTime, int kills);
+
+    PauseMenuAction DrawPauseMenu();
 };

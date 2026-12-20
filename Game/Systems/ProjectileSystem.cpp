@@ -67,6 +67,7 @@ void ProjectileSystem::Update(ECS::EntityManager& entityManager, const CrowdMove
             }
 
             enemy.Health -= Damage;
+            entityManager.GetComponent<MeshRenderer>(enemyEntity).Flash = 1.0f;
             if (enemy.Health <= 0.0f)
             {
                 m_HitEnemies.push_back(enemyEntity);

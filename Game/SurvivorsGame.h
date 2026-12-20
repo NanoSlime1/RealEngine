@@ -31,6 +31,7 @@ private:
     void UpdatePlayerAim();
     void UpdateShooting(float deltaTime);
     void ApplyEnemyDamage(float deltaTime);
+    void FadeHitFlash(float deltaTime);
     void DrawHUD();
     void DrawPlayerDebugUI();
     void Restart();
@@ -68,10 +69,16 @@ private:
     // Damage from every zombie touching the player
     float m_EnemyDamagePerSecond = 10.0f;
     float m_EnemyAttackRange = 0.9f;
+
+    // Flash goes from 1 to 0 in about 0.12 s
+    float m_HitFlashFadeSpeed = 8.0f;
+    // 10 damage per second (one enemy) gives a light shake, 25+ the full one
+    float m_ShakePerDamagePerSecond = 0.04f;
     std::vector<int> m_Neighbors;
 
     GameHUD m_HUD;
     bool m_IsGameOver = false;
+    bool m_IsPausedByPlayer = false;
 
     int m_Level = 1;
     float m_Experience = 0.0f;

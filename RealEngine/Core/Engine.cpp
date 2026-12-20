@@ -73,7 +73,7 @@ void Engine::Run()
 
         m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight, m_Renderer->GetSettings());
 
-        const Camera& camera = useEditorCamera ? m_Editor.GetCamera() : *m_GameCamera;
+        const Camera& camera = GetActiveCamera();
         m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
         m_Editor.EndFrame();
 

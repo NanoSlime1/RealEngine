@@ -1,5 +1,6 @@
 #include "TopDownCameraController.h"
 
+#include <cmath>
 #include <imgui.h>
 
 #include "Core/InputSystem.h"
@@ -22,6 +23,26 @@ void TopDownCameraController::Update(const glm::vec3& target, float deltaTime, b
     m_Target = glm::mix(m_Target, target, blend);
 
     UpdateCameraTransform();
+
+    m_ShakeTime += deltaTime;
+    m_Shake = glm::max(m_Shake - ShakeFadeSpeed * deltaTime, 0.0f);
+
+    // Squared, so small hits barely move the camera and big ones clearly do.
+    // Sines with different speeds give a smooth wobble instead of random jumps
+    float strength = m_Shake * m_Shake * MaxShakeOffset;
+    float offsetX = std::sin(m_ShakeTime * ShakeFrequency) * std::sin(m_ShakeTime * ShakeFrequency * 0.37f + 1.3f);
+    float offsetY = std::sin(m_ShakeTime * ShakeFrequency * 1.13f + 2.1f) * std::sin(m_ShakeTime * ShakeFrequency * 0.53f);
+    m_Camera.Position += (m_Camera.Right * offsetX + m_Camera.Up * offsetY) * strength;
+}
+
+void TopDownCameraController::AddShake(float amount)
+{
+    m_Shake = glm::min(m_Shake + amount, 1.0f);
+}
+
+void TopDownCameraController::KeepShakeAtLeast(float amount)
+{
+    m_Shake = glm::max(m_Shake, glm::min(amount, 1.0f));
 }
 
 void TopDownCameraController::SnapTo(const glm::vec3& target)
@@ -39,6 +60,15 @@ void TopDownCameraController::DrawDebugUI()
     ImGui::SliderFloat("Distance", &m_Distance, MinDistance, MaxDistance);
     ImGui::SliderFloat("Follow speed", &FollowSpeed, 1.0f, 20.0f);
     ImGui::SliderFloat("Field of view", &m_Camera.Fov, 20.0f, 90.0f, "%.0f deg");
+
+    ImGui::SeparatorText("Shake");
+    ImGui::SliderFloat("Max offset", &MaxShakeOffset, 0.0f, 2.0f);
+    ImGui::SliderFloat("Fade speed", &ShakeFadeSpeed, 0.1f, 5.0f);
+    ImGui::SliderFloat("Frequency", &ShakeFrequency, 1.0f, 60.0f);
+    if (ImGui::Button("Test shake"))
+    {
+        AddShake(0.8f);
+    }
 
     if (ImGui::Button("Reset"))
     {
