@@ -144,6 +144,7 @@ namespace ECS
             }
         }
     }
+    
     template <typename... Ts, typename Func>
     void EntityManager::ParallelForEach(Func func)
     {

@@ -40,10 +40,13 @@ public:
 private:
     static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
     
+    void SaveState() const;
+    void LoadState();
+    static bool IsOnAnyMonitor(int x, int y);
+    
     int m_Width = 0;
     int m_Height = 0;
-
-private:
+    
     GLFWwindow* m_Handle = nullptr;
     bool m_IsGlfwInitialized = false;
     bool m_IsVSync = true;

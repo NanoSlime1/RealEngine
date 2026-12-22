@@ -34,6 +34,7 @@ void ProjectileSystem::Update(ECS::EntityManager& entityManager, const CrowdMove
     m_HitEnemies.clear();
     m_HitPositions.clear();
     m_DeathPositions.clear();
+    m_HasHits = false;
 
     entityManager.ForEach<Transform, Projectile>([&](Transform& transform, Projectile& projectile)
     {
@@ -70,6 +71,7 @@ void ProjectileSystem::Update(ECS::EntityManager& entityManager, const CrowdMove
             }
 
             enemy.Health -= Damage;
+            m_HasHits = true;
             entityManager.GetComponent<MeshRenderer>(enemyEntity).Flash = 1.0f;
             if (enemy.Health <= 0.0f)
             {

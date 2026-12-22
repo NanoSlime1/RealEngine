@@ -118,6 +118,7 @@ int GameHUD::DrawUpgradeChoice(int level, const std::vector<UpgradeType>& option
         {
             picked = i;
         }
+        TrackHover();
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 200.0f);
         ImGui::TextDisabled("%s", GetUpgradeDescription(options[i]));
         ImGui::PopTextWrapPos();
@@ -151,6 +152,7 @@ bool GameHUD::DrawGameOver(float survivedTime, int kills)
     ImGui::Spacing();
 
     bool restartPressed = ImGui::Button("Restart", ImVec2(-1.0f, 0.0f));
+    TrackHover();
 
     ImGui::SetWindowFontScale(1.0f);
     ImGui::End();
@@ -158,7 +160,7 @@ bool GameHUD::DrawGameOver(float survivedTime, int kills)
     return restartPressed;
 }
 
-PauseMenuAction GameHUD::DrawPauseMenu()
+PauseMenuAction GameHUD::DrawPauseMenu(float& musicVolume, float& soundVolume)
 {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
 
@@ -176,18 +178,40 @@ PauseMenuAction GameHUD::DrawPauseMenu()
     {
         action = PauseMenuAction::Resume;
     }
+    TrackHover();
     if (ImGui::Button("Restart", ImVec2(-1.0f, 0.0f)))
     {
         action = PauseMenuAction::Restart;
     }
+    TrackHover();
     if (ImGui::Button("Quit", ImVec2(-1.0f, 0.0f)))
     {
         action = PauseMenuAction::Quit;
     }
+    TrackHover();
+    ImGui::Spacing();
+    ImGui::SliderFloat("Music", &musicVolume, 0.0f, 1.0f, "%.2f");
+    ImGui::SliderFloat("Sounds", &soundVolume, 0.0f, 1.0f, "%.2f");
     ImGui::TextDisabled("Esc to resume");
 
     ImGui::SetWindowFontScale(1.0f);
     ImGui::End();
 
     return action;
+}
+
+void GameHUD::TrackHover()
+{
+    if (ImGui::IsItemHovered())
+    {
+        m_HoveredThisFrame = ImGui::GetItemID();
+    }
+}
+
+bool GameHUD::ConsumeHover()
+{
+    bool isNewButton = m_HoveredThisFrame != 0 && m_HoveredThisFrame != m_HoveredButton;
+    m_HoveredButton = m_HoveredThisFrame;
+    m_HoveredThisFrame = 0;
+    return isNewButton;
 }

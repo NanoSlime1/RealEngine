@@ -48,6 +48,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(imgui)
 
+# Fetch miniaudio
+FetchContent_Declare(
+        miniaudio
+        GIT_REPOSITORY https://github.com/mackron/miniaudio.git
+        GIT_TAG        0.11.22
+)
+FetchContent_MakeAvailable(miniaudio)
+
 add_library(imgui STATIC
         ${imgui_SOURCE_DIR}/imgui.cpp
         ${imgui_SOURCE_DIR}/imgui_draw.cpp
@@ -80,6 +88,7 @@ target_include_directories(RealEngine PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/RealEngine
         ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/glad/include
         ${stb_SOURCE_DIR}
+        ${miniaudio_SOURCE_DIR}
         ${assimp_SOURCE_DIR}/include
         ${assimp_BINARY_DIR}/include
 )

@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <memory>
+#include "Core/Audio.h"
 #include "Core/Game.h"
 #include "Core/Window.h"
 #include "ECS/EntityManager.h"
@@ -27,6 +28,7 @@ public:
     ECS::EntityManager& GetEntityManager() { return m_EntityManager; }
     Renderer& GetRenderer() { return *m_Renderer; }
     const Window& GetWindow() const { return m_Window; }
+    Audio& GetAudio() { return m_Audio; }
     Editor& GetEditor() { return m_Editor; }
     GameObject& GetSceneRoot() { return *m_SceneRoot; }
     
@@ -43,10 +45,10 @@ public:
 private:
     void ProcessInput();
     void Shutdown();
-
-private:
+    
     WindowSettings m_WindowSettings;
     Window m_Window;
+    Audio m_Audio;
     Editor m_Editor;
     bool m_IsRunning;
 

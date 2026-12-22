@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -43,7 +44,6 @@ private:
     {
         std::string Name;
         std::function<void()> Draw;
-        bool IsVisible = true;
     };
 
     std::vector<CustomPanel> m_CustomPanels;
@@ -58,14 +58,20 @@ private:
 
     void DrawMenuBar();
     void DrawShowEditorButton();
+    void RegisterSettings();
 
     bool m_IsVisible = true;
-    bool m_ShowDebug = true;
-    bool m_ShowHierarchy = true;
-    bool m_ShowInspector = true;
-    bool m_ShowEcs = true;
-    bool m_ShowRenderSettings = true;
-    bool m_ShowProfiler = true;
+    
+    // Name shown in the Window menu -> is the panel open, saved to imgui.ini
+    std::map<std::string, bool> m_PanelVisible =
+    {
+        { "Debug", true },
+        { "Hierarchy", true },
+        { "Inspector", true },
+        { "ECS", true },
+        { "Render Settings", true },
+        { "Profiler", true },
+    };
 
     Camera m_Camera{ glm::vec3(0.0f, 0.0f, 5.0f) };
     bool m_IsCameraControlled = false;

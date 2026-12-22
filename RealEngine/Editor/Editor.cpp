@@ -1,12 +1,13 @@
 #include "Editor.h"
 
 #include <imgui.h>
-
+#include <imgui_internal.h>
 #include "Core/InputSystem.h"
 
 void Editor::Initialize(GLFWwindow* window)
 {
     m_ImGuiLayer.Initialize(window);
+    RegisterSettings();
 }
 
 void Editor::Shutdown()
@@ -62,34 +63,34 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
     
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 
-    if (m_ShowDebug)
+    if (m_PanelVisible["Debug"])
     {
         m_DebugPanel.Draw(sun, pointLight);
     }
-    if (m_ShowHierarchy)
+    if (m_PanelVisible["Hierarchy"])
     {
         m_HierarchyPanel.Draw(sceneRoot);
     }
-    if (m_ShowInspector)
+    if (m_PanelVisible["Inspector"])
     {
         m_InspectorPanel.Draw(m_HierarchyPanel.GetSelected().get());
     }
-    if (m_ShowEcs)
+    if (m_PanelVisible["ECS"])
     {
         m_EcsPanel.Draw(entityManager);
     }
-    if (m_ShowRenderSettings)
+    if (m_PanelVisible["Render Settings"])
     {
         m_RenderSettingsPanel.Draw(renderSettings);
     }
-    if (m_ShowProfiler)
+    if (m_PanelVisible["Profiler"])
     {
         m_ProfilerPanel.Draw();
     }
 
     for (CustomPanel& panel : m_CustomPanels)
     {
-        if (panel.IsVisible)
+        if (m_PanelVisible[panel.Name])
         {
             panel.Draw();
         }
@@ -98,7 +99,8 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
 
 void Editor::AddPanel(const std::string& name, std::function<void()> draw)
 {
-    m_CustomPanels.push_back({ name, std::move(draw), true });
+    m_CustomPanels.push_back({ name, std::move(draw) });
+    m_PanelVisible[name] = true;
 }
 
 void Editor::DrawShowEditorButton()
@@ -122,26 +124,53 @@ void Editor::DrawShowEditorButton()
     ImGui::End();
 }
 
+void Editor::RegisterSettings()
+{
+    ImGuiSettingsHandler handler;
+    handler.TypeName = "EditorPanels";
+    handler.TypeHash = ImHashStr("EditorPanels");
+    handler.UserData = this;
+    
+    handler.ReadOpenFn = [](ImGuiContext*, ImGuiSettingsHandler* handler, const char*) -> void*
+    {
+        return handler->UserData;
+    };
+
+    handler.ReadLineFn = [](ImGuiContext*, ImGuiSettingsHandler*, void* entry, const char* line)
+    {
+        const std::string text = line;
+        const size_t separator = text.find('=');
+        if (separator == std::string::npos)
+        {
+            return;
+        }
+
+        Editor* editor = static_cast<Editor*>(entry);
+        editor->m_PanelVisible[text.substr(0, separator)] = text.substr(separator + 1) == "1";
+    };
+
+    handler.WriteAllFn = [](ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuffer* buffer)
+    {
+        Editor* editor = static_cast<Editor*>(handler->UserData);
+        buffer->appendf("[EditorPanels][Open]\n");
+        for (const auto& [name, isVisible] : editor->m_PanelVisible)
+        {
+            buffer->appendf("%s=%d\n", name.c_str(), isVisible);
+        }
+    };
+    
+    ImGui::AddSettingsHandler(&handler);
+}
+
 void Editor::DrawMenuBar()
 {
     if (ImGui::BeginMainMenuBar())
     {
         if (ImGui::BeginMenu("Window"))
         {
-            ImGui::MenuItem("Debug", nullptr, &m_ShowDebug);
-            ImGui::MenuItem("Hierarchy", nullptr, &m_ShowHierarchy);
-            ImGui::MenuItem("Inspector", nullptr, &m_ShowInspector);
-            ImGui::MenuItem("ECS", nullptr, &m_ShowEcs);
-            ImGui::MenuItem("Render Settings", nullptr, &m_ShowRenderSettings);
-            ImGui::MenuItem("Profiler", nullptr, &m_ShowProfiler);
-
-            if (!m_CustomPanels.empty())
+            for (auto& [name, isVisible] : m_PanelVisible)
             {
-                ImGui::Separator();
-                for (CustomPanel& panel : m_CustomPanels)
-                {
-                    ImGui::MenuItem(panel.Name.c_str(), nullptr, &panel.IsVisible);
-                }
+                ImGui::MenuItem(name.c_str(), nullptr, &isVisible);
             }
 
             ImGui::Separator();

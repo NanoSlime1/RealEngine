@@ -66,6 +66,7 @@ PickupResult PickupSystem::Update(ECS::EntityManager& entityManager, const glm::
 
         if (distance < PickupRadius)
         {
+            result.Any = true;
             switch (pickup.Kind)
             {
             case PickupKind::Experience: result.Experience += pickup.Value; break;

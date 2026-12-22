@@ -1,5 +1,6 @@
 #include "Window.h"
 
+#include <fstream>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <iostream>
@@ -43,6 +44,8 @@ bool Window::Create(const WindowSettings& settings)
         Destroy();
         return false;
     }
+    
+    LoadState();
 
     SetVSync(true);
     return true;
@@ -52,6 +55,7 @@ void Window::Destroy()
 {
     if (m_Handle)
     {
+        SaveState();
         glfwDestroyWindow(m_Handle);
         m_Handle = nullptr;
     }
@@ -101,4 +105,77 @@ void Window::FramebufferSizeCallback(GLFWwindow* window, int width, int height)
     self->m_Height = height;
 
     glViewport(0, 0, width, height);
+}
+
+void Window::SaveState() const
+{
+    // Window minimized to tray
+    if (glfwGetWindowAttrib(m_Handle, GLFW_ICONIFIED))
+    {
+        return;
+    }
+    
+    int x = 0;
+    int y = 0;
+    
+    int width = 0;
+    int height = 0;
+    
+    glfwGetWindowPos(m_Handle, &x, &y);
+    glfwGetWindowSize(m_Handle, &width, &height);
+    int maximized = glfwGetWindowAttrib(m_Handle, GLFW_MAXIMIZED);
+    
+    std::ofstream file("window.ini");
+    file << x << " " << y << " " << width << " " << height << " " <<  maximized << std::endl;
+}
+
+void Window::LoadState()
+{
+    int x = 0;
+    int y = 0;
+    
+    int width = 0;
+    int height = 0;
+    
+    int maximized = 0;
+    
+    std::ifstream file("window.ini");
+    if (file >> x >> y >> width >> height >> maximized)
+    {
+        // The monitor the window was on may be disconnected
+        if (width <= 0 || height <= 0 || !IsOnAnyMonitor(x + width / 2, y))
+        {
+            return;
+        }
+
+        glfwSetWindowPos(m_Handle, x, y);
+        glfwSetWindowSize(m_Handle, width, height);
+        
+        if(maximized == 1)
+        {
+            glfwMaximizeWindow(m_Handle);
+        }
+    }
+
+}
+
+bool Window::IsOnAnyMonitor(int x, int y)
+{
+    int count = 0;
+    GLFWmonitor** monitors = glfwGetMonitors(&count);
+
+    for (int i = 0; i < count; ++i)
+    {
+        int left = 0;
+        int top = 0;
+        int width = 0;
+        int height = 0;
+        glfwGetMonitorWorkarea(monitors[i], &left, &top, &width, &height);
+
+        if (x >= left && x < left + width && y >= top && y < top + height)
+        {
+            return true;
+        }
+    }
+    return false;
 }

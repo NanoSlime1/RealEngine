@@ -29,5 +29,13 @@ public:
     // Returns true when Restart was pressed
     bool DrawGameOver(float survivedTime, int kills);
 
-    PauseMenuAction DrawPauseMenu();
+    PauseMenuAction DrawPauseMenu(float& musicVolume, float& soundVolume);
+    
+    bool ConsumeHover();
+
+private:
+    void TrackHover();
+
+    unsigned int m_HoveredButton = 0;
+    unsigned int m_HoveredThisFrame = 0;
 };

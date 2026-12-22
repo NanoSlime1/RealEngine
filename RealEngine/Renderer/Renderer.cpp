@@ -227,11 +227,19 @@ void Renderer::CollectInstances(ECS::EntityManager& entityManager)
         instances.Flashes.clear();
     }
 
+    // Neighbours in an archetype almost always share mesh and material, so the map is rarely searched
+    std::pair<Mesh*, Material*> lastKey = { nullptr, nullptr };
+    BatchInstances* lastInstances = nullptr;
     entityManager.ForEach<Transform, MeshRenderer>([&](Transform& transform, MeshRenderer& renderer)
     {
-        BatchInstances& instances = m_InstancesByBatch[{ renderer.MeshPtr, renderer.MaterialPtr }];
-        instances.Matrices.push_back(transform.GetModelMatrix());
-        instances.Flashes.push_back(renderer.Flash);
+        std::pair<Mesh*, Material*> key = { renderer.MeshPtr, renderer.MaterialPtr };
+        if (lastInstances == nullptr || key != lastKey)
+        {
+            lastKey = key;
+            lastInstances = &m_InstancesByBatch[key];
+        }
+        lastInstances->Matrices.push_back(transform.GetModelMatrix());
+        lastInstances->Flashes.push_back(renderer.Flash);
     });
 
     // All batches in one buffer, each one knows where it starts

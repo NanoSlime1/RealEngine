@@ -20,6 +20,7 @@ public:
                const glm::vec3& position, const glm::vec3& direction);
     void Update(ECS::EntityManager& entityManager, const CrowdMovementSystem& crowd, float deltaTime);
 
+    bool HasHits() const { return m_HasHits; }
     int GetKillCount() const { return m_KillCount; }
     void ResetKillCount() { m_KillCount = 0; }
 
@@ -37,5 +38,6 @@ private:
     std::vector<glm::vec3> m_HitPositions;
     std::vector<glm::vec3> m_DeathPositions;
     int m_KillCount = 0;
+    bool m_HasHits = false;
     std::vector<int> m_Neighbors;
 };

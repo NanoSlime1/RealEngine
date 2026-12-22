@@ -18,6 +18,7 @@ struct PickupResult
 {
     float Experience = 0.0f;
     float Healing = 0.0f;
+    bool Any = false;
 };
 
 class PickupSystem

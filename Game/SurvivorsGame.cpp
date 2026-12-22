@@ -56,6 +56,8 @@ void SurvivorsGame::OnStart()
     GetEngine().GetEditor().AddPanel("Camera", [this]() { m_CameraController.DrawDebugUI(); });
     GetEngine().GetEditor().AddPanel("Player", [this]() { DrawPlayerDebugUI(); });
     m_Player->SetCamera(&m_CameraController.GetCamera());
+
+    GetEngine().GetAudio().PlayMusic("Content/Sounds/music.ogg");
 }
 
 void SurvivorsGame::OnUpdate(float deltaTime)
@@ -70,6 +72,7 @@ void SurvivorsGame::OnUpdate(float deltaTime)
     if (!m_IsGameOver && m_Player->IsDead())
     {
         m_IsGameOver = true;
+        GetEngine().GetAudio().Play("Content/Sounds/gameover.ogg");
     }
 
     // Esc pauses only normal play, game over and level up already have their own menu
@@ -110,26 +113,23 @@ void SurvivorsGame::OnUpdate(float deltaTime)
 
         FadeHitFlash(deltaTime);
         m_Projectiles.Update(GetEntityManager(), m_CrowdMovement, deltaTime);
+        if (m_Projectiles.HasHits())
+        {
+            GetEngine().GetAudio().Play("Content/Sounds/hit.ogg", 0.35f, 0.15f);
+        }
 
         m_Pickups.SpawnDrops(GetEntityManager(), m_Projectiles.GetDeathPositions());
 
         PickupResult picked = m_Pickups.Update(GetEntityManager(), m_Player->transform.Position, deltaTime);
+        if (picked.Any)
+        {
+            GetEngine().GetAudio().Play("Content/Sounds/pickup.ogg");
+        }
         m_Player->Heal(picked.Healing);
         AddExperience(picked.Experience);
     }
 
     m_CameraController.Update(m_Player->transform.Position, deltaTime, canControl);
-
-    // Bullets light up the floor
-    GetEntityManager().ForEach<Transform, Projectile>([&](Transform& transform, Projectile& projectile)
-    {
-        PointLight light;
-        light.Position = transform.Position;
-        light.Color = glm::vec3(1.0f, 0.1f, 0.05f);
-        light.Intensity = 2.0f;
-        light.Radius = 3.0f;
-        GetRenderer().AddPointLight(light);
-    });
 
     DrawHUD();
 }
@@ -199,6 +199,7 @@ void SurvivorsGame::DrawHUD()
         int picked = m_HUD.DrawUpgradeChoice(m_Level, m_UpgradeOptions);
         if (picked >= 0)
         {
+            GetEngine().GetAudio().Play("Content/Sounds/click.ogg");
             ApplyUpgrade(m_UpgradeOptions[picked]);
             m_IsChoosingUpgrade = false;
 
@@ -209,12 +210,24 @@ void SurvivorsGame::DrawHUD()
 
     if (m_IsGameOver && m_HUD.DrawGameOver(survivedTime, kills))
     {
+        GetEngine().GetAudio().Play("Content/Sounds/click.ogg");
         Restart();
     }
 
     if (m_IsPausedByPlayer)
     {
-        switch (m_HUD.DrawPauseMenu())
+        Audio& audio = GetEngine().GetAudio();
+        float musicVolume = audio.GetMusicVolume();
+        float soundVolume = audio.GetSoundVolume();
+        PauseMenuAction action = m_HUD.DrawPauseMenu(musicVolume, soundVolume);
+        audio.SetMusicVolume(musicVolume);
+        audio.SetSoundVolume(soundVolume);
+        if (action != PauseMenuAction::None)
+        {
+            GetEngine().GetAudio().Play("Content/Sounds/click.ogg");
+        }
+
+        switch (action)
         {
         case PauseMenuAction::Resume:
             m_IsPausedByPlayer = false;
@@ -229,6 +242,11 @@ void SurvivorsGame::DrawHUD()
             break;
         }
     }
+
+    if (m_HUD.ConsumeHover())
+    {
+        GetEngine().GetAudio().Play("Content/Sounds/hover.ogg", 0.35f);
+    }
 }
 
 void SurvivorsGame::AddExperience(float amount)
@@ -242,6 +260,7 @@ void SurvivorsGame::AddExperience(float amount)
 
     m_Experience -= GetExperienceToNextLevel();
     ++m_Level;
+    GetEngine().GetAudio().Play("Content/Sounds/levelup.ogg");
     m_IsChoosingUpgrade = true;
     RollUpgradeOptions();
 }
@@ -394,6 +413,8 @@ void SurvivorsGame::UpdateShooting(float deltaTime)
     }
     direction = glm::normalize(direction);
 
+    GetEngine().GetAudio().Play("Content/Sounds/shot.wav", 1.0f, 0.1f);
+
     // Several bullets fan out around the aim direction
     for (int i = 0; i < m_BulletCount; ++i)
     {
@@ -492,7 +513,7 @@ void SurvivorsGame::CreateUnitTypes()
     LoadEnemyType(UnitTypeId::Robot, "character-robot.obj", 1.2f, 4.0f, 0.1f, 1.2f);
 
     UnitType& bullet = GetUnitType(UnitTypeId::Bullet);
-    bullet.MeshAsset = Primitives::CreateSphere();
+    bullet.MeshAsset = Primitives::CreateSphere(glm::vec3(0.02f));
     bullet.MaterialAsset = std::make_shared<Material>(GetRenderer().GetInstancedShader());
     bullet.MaterialAsset->SetFloat("u_HasDiffuseMap", 0.0f);
     bullet.MaterialAsset->SetFloat("u_HasSpecularMap", 0.0f);
@@ -500,7 +521,7 @@ void SurvivorsGame::CreateUnitTypes()
     bullet.MaterialAsset->SetFloat("u_MixValue", 0.0f);
     
     // Glow, so bullets stay bright in shadow too
-    bullet.MaterialAsset->SetVector3("u_Emissive", glm::vec3(1.5f, 0.1f, 0.05f));
+    bullet.MaterialAsset->SetVector3("u_Emissive", glm::vec3(2.0f, 0.1f, 0.05f));
     bullet.Speed = 20.0f;
 
     // Linear HDR colors: other channels near zero keep them saturated after gamma
