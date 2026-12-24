@@ -37,6 +37,7 @@ public:
     std::shared_ptr<Shader> GetInstancedShader() const { return m_InstancedShader; }
 
     RenderSettings& GetSettings() { return m_Settings; }
+    void SetSelectedObject(const GameObject* object) { m_SelectedObject = object; }
 
     // Lights for this frame only, up to MaxDynamicLights
     void AddPointLight(const PointLight& light);
@@ -54,10 +55,14 @@ private:
     void RenderPostProcess();
     void DrawFullscreenTriangle();
     glm::mat4 ComputeLightSpaceMatrix(const glm::vec3& lightDirection, const Camera& camera) const;
+    
+    void RenderMask(const GameObject& sceneRoot, const glm::mat4& viewProjection);
+    void DrawSelected(const GameObject& object, const glm::mat4& parentMatrix, const glm::mat4& viewProjection);
 
 private:
     std::shared_ptr<Shader> m_DefaultShader;
 
+    std::shared_ptr<Shader> m_MaskShader;
     std::shared_ptr<Shader> m_GizmoShader;
     std::shared_ptr<Mesh> m_SphereMesh;
 
@@ -67,6 +72,9 @@ private:
     // The scene is drawn into the multisampled one in HDR, then resolved into the normal one for post
     std::unique_ptr<Framebuffer> m_MultisampleFramebuffer;
     std::unique_ptr<Framebuffer> m_SceneFramebuffer;
+    
+    std::unique_ptr<Framebuffer> m_MaskMultisampleFramebuffer;
+    std::unique_ptr<Framebuffer> m_MaskFramebuffer;
 
     std::shared_ptr<Shader> m_PostShader;
     // OpenGL needs some VAO bound to draw, even when vertices come from gl_VertexID
@@ -107,4 +115,6 @@ private:
 
     RenderSettings m_Settings;
     GpuProfiler m_GpuProfiler;
+    
+    const GameObject* m_SelectedObject = nullptr;
 };

@@ -89,12 +89,8 @@ void Camera::ScreenPointToRay(float screenX, float screenY, float screenWidth, f
 
 void Camera::ProcessMouseScroll(float yoffset)
 {
-    constexpr float speedStep = 1.25f;
-    constexpr float minSpeed = 0.1f;
-    constexpr float maxSpeed = 100.0f;
-
-    MovementSpeed *= std::pow(speedStep, yoffset);
-    MovementSpeed = glm::clamp(MovementSpeed, minSpeed, maxSpeed);
+    MovementSpeed *= std::pow(SPEEDSTEP, yoffset);
+    MovementSpeed = glm::clamp(MovementSpeed, MINSPEED, MAXSPEED);
 }
 
 void Camera::Update(float deltaTime)

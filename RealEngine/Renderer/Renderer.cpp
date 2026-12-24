@@ -26,7 +26,8 @@ Renderer::Renderer()
     glEnable(GL_MULTISAMPLE);
 
     m_DefaultShader = LoadShader("default.vert", "default.frag");
-
+    
+    m_MaskShader = LoadShader("shadow_depth.vert", "gizmo.frag");
     m_GizmoShader = LoadShader("gizmo.vert", "gizmo.frag");
     m_SphereMesh = Primitives::CreateSphere();
 
@@ -37,6 +38,8 @@ Renderer::Renderer()
     constexpr int msaaSamples = 4;
     m_MultisampleFramebuffer = std::make_unique<Framebuffer>(1, 1, msaaSamples);
     m_SceneFramebuffer = std::make_unique<Framebuffer>(1, 1);
+    m_MaskMultisampleFramebuffer = std::make_unique<Framebuffer>(1, 1, msaaSamples);
+    m_MaskFramebuffer = std::make_unique<Framebuffer>(1, 1);
     m_PostShader = LoadShader("post.vert", "post.frag");
 
     m_BloomFramebuffers[0] = std::make_unique<Framebuffer>(1, 1);
@@ -104,6 +107,9 @@ void Renderer::RenderScenePass(const Camera& camera, const Window& window, const
 {
     m_MultisampleFramebuffer->Resize(window.GetWidth(), window.GetHeight());
     m_SceneFramebuffer->Resize(window.GetWidth(), window.GetHeight());
+    m_MaskMultisampleFramebuffer->Resize(window.GetWidth(), window.GetHeight());
+    m_MaskFramebuffer->Resize(window.GetWidth(), window.GetHeight());
+    
     m_MultisampleFramebuffer->Bind();
     // Linear value, gamma in post.frag brightens it a lot
     glClearColor(0.01f, 0.01f, 0.013f, 1.0f);
@@ -155,9 +161,14 @@ void Renderer::RenderScenePass(const Camera& camera, const Window& window, const
         batch.MeshPtr->DrawInstanced(batch.Count);
     }
 
-    RenderGizmos(pointLight, projection * view);
+    if (m_Settings.ShowLightMarkers)
+    {
+        RenderGizmos(pointLight, projection * view);
+    }
 
     m_MultisampleFramebuffer->ResolveTo(*m_SceneFramebuffer);
+    
+    RenderMask(sceneRoot, projection * view);
 }
 
 void Renderer::RenderBloom()
@@ -196,12 +207,14 @@ void Renderer::RenderPostProcess()
 {
     m_SceneFramebuffer->BindColorTexture(0);
     m_BloomFramebuffers[0]->BindColorTexture(1);
+    m_MaskFramebuffer->BindColorTexture(2);
 
     m_PostShader->Use();
     m_PostShader->SetInt("u_SceneTexture", 0);
     m_PostShader->SetInt("u_BloomTexture", 1);
     m_PostShader->SetFloat("u_BloomStrength", m_Settings.BloomStrength);
     m_PostShader->SetFloat("u_Exposure", m_Settings.Exposure);
+    m_PostShader->SetInt("u_MaskTexture", 2);
     DrawFullscreenTriangle();
 }
 
@@ -315,6 +328,33 @@ glm::mat4 Renderer::ComputeLightSpaceMatrix(const glm::vec3& lightDirection, con
     lightProjection[3][1] += offset.y;
 
     return lightProjection * lightView;
+}
+
+void Renderer::RenderMask(const GameObject& sceneRoot, const glm::mat4& viewProjection)
+{
+    m_MaskMultisampleFramebuffer->Bind();
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    m_MaskShader->Use();
+    m_MaskShader->SetVec3("u_Color", glm::vec3(1.0f));
+    DrawSelected(sceneRoot, glm::mat4(1.0f), viewProjection);
+    m_MaskMultisampleFramebuffer->ResolveTo(*m_MaskFramebuffer);
+}
+
+void Renderer::DrawSelected(const GameObject& object, const glm::mat4& parentMatrix, const glm::mat4& viewProjection)
+{
+    if (&object == m_SelectedObject)
+    {
+        object.DrawDepth(*m_MaskShader, viewProjection, parentMatrix);
+        return;
+    }
+
+    glm::mat4 world = parentMatrix * object.GetTransform().GetModelMatrix();
+    for (const auto& child : object.GetChildren())
+    {
+        DrawSelected(*child, world, viewProjection);
+    }
 }
 
 void Renderer::RenderGizmos(const PointLight& pointLight, const glm::mat4& viewProjection)

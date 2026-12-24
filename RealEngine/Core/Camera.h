@@ -18,6 +18,9 @@ constexpr float PITCH        =  0.0f;
 constexpr float SPEED        =  2.5f;
 constexpr float SENSITIVITY  =  0.1f;
 constexpr float FOV          =  45.0f;
+constexpr float SPEEDSTEP    = 1.25f;
+constexpr float MINSPEED     = 0.1f;
+constexpr float MAXSPEED     = 200.0f;
 
 class Camera
 {
@@ -41,7 +44,7 @@ public:
            float pitch = PITCH);
 
     glm::mat4 GetViewMatrix() const;
-    glm::mat4 GetProjectionMatrix(float aspectRatio, float nearPlane = 0.1f, float farPlane = 100.0f) const;
+    glm::mat4 GetProjectionMatrix(float aspectRatio, float nearPlane = 0.1f, float farPlane = 1000.0f) const;
     
     void ProcessKeyboard(CameraMovement direction, float deltaTime);
     void ProcessMouseMovement(float xoffset, float yoffset, bool constrainPitch = true);

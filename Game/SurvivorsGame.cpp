@@ -82,7 +82,7 @@ void SurvivorsGame::OnUpdate(float deltaTime)
     }
 
     // With the editor camera on, input goes to it
-    bool canControl = !IsEditorCameraActive();
+    bool canControl = !IsEditorActive();
     bool isPaused = m_IsGameOver || m_IsChoosingUpgrade || m_IsPausedByPlayer;
     m_Player->SetInputEnabled(canControl && !isPaused);
     
@@ -346,6 +346,14 @@ void SurvivorsGame::DrawPlayerDebugUI()
     ImGui::NewLine();
 
     ImGui::End();
+}
+
+void SurvivorsGame::OnStop()
+{
+    if (m_Player)
+    {
+        Restart();
+    }
 }
 
 void SurvivorsGame::Restart()

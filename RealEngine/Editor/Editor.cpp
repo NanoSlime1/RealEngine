@@ -2,7 +2,9 @@
 
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <cfloat>
 #include "Core/InputSystem.h"
+#include "Scene/Raycast.h"
 
 void Editor::Initialize(GLFWwindow* window)
 {
@@ -25,6 +27,11 @@ void Editor::Update(float deltaTime, bool canFlyCamera)
     if (InputSystem::IsKeyJustPressed(GLFW_KEY_F1))
     {
         m_IsVisible = !m_IsVisible;
+    }
+
+    if (InputSystem::IsKeyJustPressed(GLFW_KEY_F5))
+    {
+        m_IsPlaying = !m_IsPlaying;
     }
 
     // Like in UE: free camera
@@ -95,6 +102,30 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
             panel.Draw();
         }
     }
+}
+
+void Editor::PickObject(const std::shared_ptr<GameObject>& sceneRoot, const Camera& camera)
+{
+    if (!m_IsVisible || !ImGui::IsMouseClicked(ImGuiMouseButton_Left) || m_ImGuiLayer.WantsMouse() || m_IsCameraControlled)
+    {
+        return;
+    }
+
+    // With viewports enabled the mouse position is in desktop coordinates
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImVec2 mouse = ImGui::GetMousePos();
+
+    glm::vec3 origin;
+    glm::vec3 direction;
+    camera.ScreenPointToRay(mouse.x - viewport->Pos.x, mouse.y - viewport->Pos.y,
+                            viewport->Size.x, viewport->Size.y, origin, direction);
+
+    std::shared_ptr<GameObject> hit;
+    float closest = FLT_MAX;
+    Raycast(sceneRoot, glm::mat4(1.0f), origin, direction, hit, closest);
+
+    // A click on empty space clears the selection
+    m_HierarchyPanel.SetSelected(hit);
 }
 
 void Editor::AddPanel(const std::string& name, std::function<void()> draw)
@@ -175,9 +206,17 @@ void Editor::DrawMenuBar()
 
             ImGui::Separator();
             ImGui::MenuItem("Show editor", "F1", &m_IsVisible);
+            ImGui::MenuItem("Play", "F5", &m_IsPlaying);
             ImGui::MenuItem("Editor camera", "F8", &m_UseEditorCamera);
             ImGui::EndMenu();
         }
+
+        const char* text = m_IsPlaying ? "Stop" : "Play";
+        if (ImGui::Button(text))
+        {
+            m_IsPlaying = !m_IsPlaying;
+        }
+        
         ImGui::EndMainMenuBar();
     }
 }

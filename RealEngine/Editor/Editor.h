@@ -29,12 +29,16 @@ public:
 
     void BeginFrame();
     void Update(float deltaTime, bool canFlyCamera);
+    // Selects the clicked object, camera is the one the scene is rendered with
+    void PickObject(const std::shared_ptr<GameObject>& sceneRoot, const Camera& camera);
     void Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::EntityManager& entityManager,
               DirectionalLight& sun, PointLight& pointLight, RenderSettings& renderSettings);
     void EndFrame();
 
     Camera& GetCamera() { return m_Camera; }
     bool IsUsingEditorCamera() const { return m_UseEditorCamera; }
+    bool IsPlaying() const { return m_IsPlaying; }
+    std::shared_ptr<GameObject> GetSelected() const { return m_HierarchyPanel.GetSelected(); }
 
     // Windows from the game, shown in the Window menu
     void AddPanel(const std::string& name, std::function<void()> draw);
@@ -73,7 +77,9 @@ private:
         { "Profiler", true },
     };
 
-    Camera m_Camera{ glm::vec3(0.0f, 0.0f, 5.0f) };
+    // Starts above the arena, looking down
+    Camera m_Camera{ glm::vec3(0.0f, 8.0f, 12.0f), glm::vec3(0.0f, 1.0f, 0.0f), YAW, -30.0f };
     bool m_IsCameraControlled = false;
     bool m_UseEditorCamera = false;
+    bool m_IsPlaying = false;
 };

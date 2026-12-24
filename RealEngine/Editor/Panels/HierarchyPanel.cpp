@@ -4,6 +4,19 @@
 
 #include "Scene/GameObject.h"
 
+static bool HasDescendant(const GameObject& node, const GameObject* target)
+{
+    for (const auto& child : node.GetChildren())
+    {
+        if (child.get() == target || HasDescendant(*child, target))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void HierarchyPanel::Draw(const std::shared_ptr<GameObject>& root)
 {
     const ImVec2 origin = ImGui::GetMainViewport()->Pos;
@@ -14,6 +27,7 @@ void HierarchyPanel::Draw(const std::shared_ptr<GameObject>& root)
     if (root)
     {
         DrawNode(root);
+        m_RevealSelected = false;
     }
     else
     {
@@ -35,6 +49,12 @@ void HierarchyPanel::DrawNode(const std::shared_ptr<GameObject>& node)
     if (m_Selected.lock() == node)
     {
         flags |= ImGuiTreeNodeFlags_Selected;
+    }
+
+    // Only once after a pick, so the branch can still be closed by hand
+    if (m_RevealSelected && HasDescendant(*node, m_Selected.lock().get()))
+    {
+        ImGui::SetNextItemOpen(true);
     }
 
     // Names can repeat, the pointer can't

@@ -20,6 +20,13 @@ struct Vertex
     glm::vec3 Bitangent;
 };
 
+// Axis-Aligned Bounding Box, simple collision box
+struct AABB
+{
+    glm::vec3 MinPoint = glm::vec3(0.0f);
+    glm::vec3 MaxPoint = glm::vec3(0.0f);
+};
+
 class Mesh
 {
 public:
@@ -28,10 +35,13 @@ public:
 
     void Draw() const;
     void DrawInstanced(unsigned int instanceCount) const;
+    AABB GetBoundingBox() const { return m_AABB; }
 
 private:
     VertexArray m_VAO;
     VertexBuffer m_VBO;
     std::unique_ptr<IndexBuffer> m_EBO;
     unsigned int m_IndexCount = 0;
+    
+    AABB m_AABB;
 };

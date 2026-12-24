@@ -23,9 +23,9 @@ void Game::SetGameCamera(Camera* camera)
     GetEngine().SetGameCamera(camera);
 }
 
-bool Game::IsEditorCameraActive()
+bool Game::IsEditorActive()
 {
-    return GetEngine().IsEditorCameraActive();
+    return GetEngine().IsEditorActive();
 }
 
 const Camera& Game::GetActiveCamera()

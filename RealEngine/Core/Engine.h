@@ -38,9 +38,9 @@ public:
     // Ends the main loop after this frame
     void Quit() { m_IsRunning = false; }
 
-    bool IsEditorCameraActive() const { return !m_GameCamera || m_Editor.IsUsingEditorCamera(); }
+    bool IsEditorActive() const { return !m_GameCamera || !m_Editor.IsPlaying() || m_Editor.IsUsingEditorCamera(); }
     // The camera the frame is rendered with
-    Camera& GetActiveCamera() { return IsEditorCameraActive() ? m_Editor.GetCamera() : *m_GameCamera; }
+    Camera& GetActiveCamera() { return IsEditorActive() ? m_Editor.GetCamera() : *m_GameCamera; }
 
 private:
     void ProcessInput();
@@ -51,6 +51,7 @@ private:
     Audio m_Audio;
     Editor m_Editor;
     bool m_IsRunning;
+    bool m_WasPlaying = false;
 
     double m_LastFrameTime;
 

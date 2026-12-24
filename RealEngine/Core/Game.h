@@ -17,6 +17,7 @@ public:
 
     virtual void OnStart() {}
     virtual void OnUpdate(float deltaTime) {}
+    virtual void OnStop() {}
 
     Engine& GetEngine() { return *m_Engine; }
 
@@ -24,7 +25,7 @@ public:
     GameObject& GetSceneRoot();
     ECS::EntityManager& GetEntityManager();
     void SetGameCamera(Camera* camera);
-    bool IsEditorCameraActive();
+    bool IsEditorActive();
     const Camera& GetActiveCamera();
     void Quit();
 

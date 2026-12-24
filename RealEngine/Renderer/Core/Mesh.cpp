@@ -19,6 +19,21 @@ Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>&
     m_VAO.AddBuffer(m_VBO, AttributeLocation::Bitangent, 3, GL_FLOAT, false, sizeof(Vertex), (void*)offsetof(Vertex, Bitangent));
 
     m_EBO = std::make_unique<IndexBuffer>(indices.data(), static_cast<unsigned int>(indices.size()));
+    
+    if (!vertices.empty())
+    {
+        glm::vec3 minPoint = vertices[0].Position;
+        glm::vec3 maxPoint = vertices[0].Position;
+
+        for (size_t i = 1; i < vertices.size(); ++i)
+        {
+            minPoint = glm::min(minPoint, vertices[i].Position);
+            maxPoint = glm::max(maxPoint, vertices[i].Position);
+        }
+
+        m_AABB.MinPoint = minPoint;
+        m_AABB.MaxPoint = maxPoint;
+    }
 }
 
 void Mesh::Draw() const

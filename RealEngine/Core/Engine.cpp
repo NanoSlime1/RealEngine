@@ -69,21 +69,39 @@ void Engine::Run()
         }
         m_Editor.BeginFrame();
 
-        bool useEditorCamera = IsEditorCameraActive();
+        bool useEditorCamera = IsEditorActive();
         m_Editor.Update(deltaTime, useEditorCamera);
-        if (m_Game)
+        
+        // The game stands still until Play is pressed
+        if (m_Editor.IsPlaying())
         {
-            PROFILE_SCOPE("Game Update");
-            m_Game->OnUpdate(deltaTime);
-        }
-        {
-            PROFILE_SCOPE("Scene Update");
-            m_SceneRoot->Update(deltaTime);
+            if (m_Game)
+            {
+                PROFILE_SCOPE("Game Update");
+                m_Game->OnUpdate(deltaTime);
+            }
+            {
+                PROFILE_SCOPE("Scene Update");
+                m_SceneRoot->Update(deltaTime);
+            }
         }
         {
             PROFILE_SCOPE("Editor UI");
+            // In game mode the click belongs to the game
+            if (IsEditorActive())
+            {
+                m_Editor.PickObject(m_SceneRoot, GetActiveCamera());
+            }
             m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight, m_Renderer->GetSettings());
         }
+        
+        // Checked after Draw, so both F5 and the button are caught
+        if (m_Game && m_WasPlaying && !m_Editor.IsPlaying())
+        {
+            m_Game->OnStop();
+        }
+        m_WasPlaying = m_Editor.IsPlaying();
+        
         // The setting lives with the other render settings, but the window owns the swap
         bool wantsVSync = m_Renderer->GetSettings().VSync;
         if (wantsVSync != m_Window.IsVSync())
@@ -94,6 +112,9 @@ void Engine::Run()
         {
             PROFILE_SCOPE("Render");
             const Camera& camera = GetActiveCamera();
+            m_Renderer->GetSettings().ShowLightMarkers = IsEditorActive();
+            m_Renderer->SetSelectedObject(IsEditorActive() ? m_Editor.GetSelected().get() : nullptr);
+            
             m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
         }
         {
@@ -101,7 +122,6 @@ void Engine::Run()
             m_Editor.EndFrame();
         }
         {
-            // With vsync on the CPU waits here for the monitor, that is idle time, not work
             PROFILE_SCOPE("Swap Buffers");
             m_Window.SwapBuffers();
         }

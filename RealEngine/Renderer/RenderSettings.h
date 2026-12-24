@@ -10,4 +10,7 @@ struct RenderSettings
     float BloomThreshold = 1.0f;
     float BloomStrength = 1.0f;
     int BloomBlurPasses = 5;
+
+    // Lights are invisible, the marker shows where they are while editing
+    bool ShowLightMarkers = true;
 };

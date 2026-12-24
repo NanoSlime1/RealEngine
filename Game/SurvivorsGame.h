@@ -22,6 +22,7 @@ class SurvivorsGame : public Game
 public:
     void OnStart() override;
     void OnUpdate(float deltaTime) override;
+    void OnStop() override;
 
 private:
     void CreateFloor();
