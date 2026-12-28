@@ -5,7 +5,9 @@ A small game engine in C++20 and OpenGL 4.6, and a top-down survivors-style shoo
 
 I started it to learn how engines work under the hood: rendering, an ECS, an editor and the game loop, without the help of a big engine like Unreal.
 
-https://github.com/user-attachments/assets/a2b6d560-5634-4e6b-a48b-f0448a932587
+https://github.com/user-attachments/assets/68bfd1a4-2e54-4303-8932-fc909d398dc0
+
+
 
 ## Engine
 
