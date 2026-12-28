@@ -17,9 +17,8 @@ public:
     void SetTexture(const std::string& samplerName, std::shared_ptr<Texture> texture, unsigned int slot);
     void SetFloat(const std::string& name, float value);
     void SetVector3(const std::string& name, const glm::vec3& value);
-    void SetMatrix4(const std::string& name, const glm::mat4& value);
 
-    void Bind() const;
+    void Bind(const Shader& shader) const;
 
     std::shared_ptr<Shader> GetShader() const { return m_Shader; }
 

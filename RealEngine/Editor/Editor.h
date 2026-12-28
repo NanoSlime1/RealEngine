@@ -71,6 +71,7 @@ private:
     void AddObject(GameObject& sceneRoot, const std::string& source, const std::string& name,
                    const std::shared_ptr<Shader>& shader);
     void DeleteSelected(GameObject& sceneRoot);
+    void ApplyChange(GameObject& sceneRoot, const HierarchyPanel::Change& change);
     void DrawShowEditorButton();
     void RegisterSettings();
 

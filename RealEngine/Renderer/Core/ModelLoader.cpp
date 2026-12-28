@@ -6,47 +6,101 @@
 #include <tuple>
 #include "assimp/postprocess.h"
 
+namespace
+{
+    struct LoadedPart
+    {
+        std::string Name;
+        std::weak_ptr<Mesh> MeshAsset;
+        std::weak_ptr<Material> MaterialAsset;
+    };
+
+    using ModelKey = std::tuple<std::string, Shader*, bool>;
+
+    // Weak, so GL resources die with the last object using them and not after the context
+    std::map<ModelKey, std::vector<LoadedPart>> s_LoadedModels;
+
+    std::shared_ptr<GameObject> CopyLoadedModel(const ModelKey& key)
+    {
+        auto found = s_LoadedModels.find(key);
+        if (found == s_LoadedModels.end())
+        {
+            return nullptr;
+        }
+
+        auto rootObject = std::make_shared<GameObject>("ModelRoot");
+        for (const LoadedPart& part : found->second)
+        {
+            std::shared_ptr<Mesh> mesh = part.MeshAsset.lock();
+            std::shared_ptr<Material> material = part.MaterialAsset.lock();
+            if (!mesh || !material)
+            {
+                return nullptr;
+            }
+
+            auto child = std::make_shared<GameObject>(part.Name);
+            child->SetMesh(mesh);
+            child->SetMaterial(material);
+            rootObject->AddChild(child);
+        }
+        return rootObject;
+    }
+}
+
 std::shared_ptr<GameObject> ModelLoader::LoadModel(const std::string& filePath, std::shared_ptr<Shader> defaultShader, bool flipUVs)
 {
+    const ModelKey key{ filePath, defaultShader.get(), flipUVs };
+    if (std::shared_ptr<GameObject> copy = CopyLoadedModel(key))
+    {
+        return copy;
+    }
+
     size_t lastDot = filePath.find_last_of('.');
     std::string cachePath = (lastDot != std::string::npos) ? filePath.substr(0, lastDot) + ".rmodel" : filePath + ".rmodel";
 
     size_t lastSlash = filePath.find_last_of("/\\");
     std::string directory = (lastSlash != std::string::npos) ? filePath.substr(0, lastSlash) : ".";
 
-    std::vector<MeshData> cachedMeshes;
-    if (ModelCache::Exists(cachePath) && ModelCache::Load(cachePath, cachedMeshes) && !cachedMeshes.empty())
+    std::vector<MeshData> meshes;
+    if (!ModelCache::Exists(cachePath) || !ModelCache::Load(cachePath, meshes) || meshes.empty())
     {
-        return BuildModel(cachedMeshes, directory, defaultShader);
+        unsigned int flags = aiProcess_Triangulate | aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals
+            | aiProcess_JoinIdenticalVertices | aiProcess_ImproveCacheLocality;
+
+        // Texture already flips images, some models need one more flip
+        if (flipUVs)
+        {
+            flags |= aiProcess_FlipUVs;
+        }
+
+        Assimp::Importer importer;
+        const aiScene* scene = importer.ReadFile(
+            filePath,
+            flags
+        );
+
+        if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
+        {
+            std::cout << "[ERROR::ASSIMP] " << importer.GetErrorString() << std::endl;
+            return nullptr;
+        }
+
+        meshes.clear();
+        ProcessNodeForCache(scene->mRootNode, scene, meshes);
+
+        ModelCache::Save(cachePath, meshes);
     }
 
-    unsigned int flags = aiProcess_Triangulate | aiProcess_CalcTangentSpace | aiProcess_GenSmoothNormals
-        | aiProcess_JoinIdenticalVertices | aiProcess_ImproveCacheLocality;
+    std::shared_ptr<GameObject> model = BuildModel(meshes, directory, defaultShader);
 
-    // Texture already flips images, some models need one more flip
-    if (flipUVs)
+    std::vector<LoadedPart>& parts = s_LoadedModels[key];
+    parts.clear();
+    for (const auto& child : model->GetChildren())
     {
-        flags |= aiProcess_FlipUVs;
+        parts.push_back({ child->GetName(), child->GetMesh(), child->GetMaterial() });
     }
 
-    Assimp::Importer importer;
-    const aiScene* scene = importer.ReadFile(
-        filePath,
-        flags
-    );
-
-    if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
-    {
-        std::cout << "[ERROR::ASSIMP] " << importer.GetErrorString() << std::endl;
-        return nullptr;
-    }
-
-    std::vector<MeshData> meshesToCache;
-    ProcessNodeForCache(scene->mRootNode, scene, meshesToCache);
-
-    ModelCache::Save(cachePath, meshesToCache);
-
-    return BuildModel(meshesToCache, directory, defaultShader);
+    return model;
 }
 
 std::shared_ptr<GameObject> ModelLoader::BuildModel(

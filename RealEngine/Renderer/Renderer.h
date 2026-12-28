@@ -42,11 +42,12 @@ public:
     // Lights for this frame only, up to MaxDynamicLights
     void AddPointLight(const PointLight& light);
 
-    static constexpr int MaxDynamicLights = 16;
+    static constexpr int MaxDynamicLights = 64;
 
 private:
-    void CollectInstances(ECS::EntityManager& entityManager);
-    void RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix);
+    void CollectInstances(const GameObject& sceneRoot, ECS::EntityManager& entityManager);
+    void CollectSceneObjects(const GameObject& object, const glm::mat4& parentMatrix);
+    void RenderShadowMap(const glm::mat4& lightSpaceMatrix);
     void RenderScenePass(const Camera& camera, const Window& window, const GameObject& sceneRoot,
                          const DirectionalLight& sun,
                          const glm::vec3& lightDirection, const glm::mat4& lightSpaceMatrix);
@@ -66,7 +67,6 @@ private:
     std::shared_ptr<Shader> m_GizmoShader;
     std::shared_ptr<Mesh> m_SphereMesh;
 
-    std::shared_ptr<Shader> m_ShadowDepthShader;
     std::unique_ptr<ShadowMap> m_ShadowMap;
 
     // The scene is drawn into the multisampled one in HDR, then resolved into the normal one for post
@@ -112,6 +112,8 @@ private:
     std::vector<float> m_InstanceFlashes;
 
     std::vector<PointLight> m_DynamicLights;
+    // Every lamp of the scene, only the nearest ones are sent to the shader
+    std::vector<PointLight> m_Lamps;
 
     RenderSettings m_Settings;
     GpuProfiler m_GpuProfiler;

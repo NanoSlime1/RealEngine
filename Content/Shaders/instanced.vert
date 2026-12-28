@@ -40,7 +40,10 @@ void main()
     v_Color = aColor;
     v_TexCoord = aTexCoord;
     
-    mat3 normalMatrix = mat3(model);
+    // Dividing by the squared scale keeps normals right under non-uniform scale, cheaper than inverse()
+    mat3 normalMatrix = mat3(model[0].xyz / dot(model[0].xyz, model[0].xyz),
+                             model[1].xyz / dot(model[1].xyz, model[1].xyz),
+                             model[2].xyz / dot(model[2].xyz, model[2].xyz));
     v_Normal = normalMatrix * aNormal;
     v_LightSpacePos = u_LightSpaceMatrix * vec4(v_WorldPos, 1.0);
     

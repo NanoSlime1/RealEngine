@@ -102,7 +102,15 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
     }
     if (m_PanelVisible["Hierarchy"])
     {
-        m_HierarchyPanel.Draw(sceneRoot);
+        const HierarchyPanel::Change change = m_HierarchyPanel.Draw(sceneRoot, !m_IsPlaying);
+        if (change.IsNewFolder)
+        {
+            AddObject(*sceneRoot, "folder", "Folder", shader);
+        }
+        else if (change.Object && !m_IsPlaying)
+        {
+            ApplyChange(*sceneRoot, change);
+        }
     }
     if (m_PanelVisible["Inspector"])
     {
@@ -156,7 +164,8 @@ void Editor::DrawGizmo(const std::shared_ptr<GameObject>& sceneRoot, const Camer
     std::shared_ptr<GameObject> selected = GetSelected();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     
-    if (!m_IsVisible || !selected || viewport->Size.y <= 0.0f)
+    // A folder stays at zero, so moving objects in and out never shifts them
+    if (!m_IsVisible || !selected || selected->GetSource() == "folder" || viewport->Size.y <= 0.0f)
     {
         return;
     }
@@ -384,38 +393,69 @@ void Editor::AddObject(GameObject& sceneRoot, const std::string& source, const s
     {
         return;
     }
+    
+    object->SetName(UniqueChildName(sceneRoot, name));
 
-    // The scene file finds objects by name, so it has to be unique
-    auto isTaken = [&sceneRoot](const std::string& candidate)
+    if (source != "folder")
     {
-        for (const auto& child : sceneRoot.GetChildren())
-        {
-            if (child->GetName() == candidate)
-            {
-                return true;
-            }
-        }
-        return false;
-    };
-    std::string uniqueName = name;
-    for (int i = 2; isTaken(uniqueName); i++)
-    {
-        uniqueName = name + " " + std::to_string(i);
+        object->transform.Position = m_Camera.Position + m_Camera.Front * 5.0f;
     }
-    object->SetName(uniqueName);
-
-    object->transform.Position = m_Camera.Position + m_Camera.Front * 5.0f;
     sceneRoot.AddChild(object);
     m_HierarchyPanel.SetSelected(object);
+}
+
+void Editor::ApplyChange(GameObject& sceneRoot, const HierarchyPanel::Change& change)
+{
+    GameObject* parent = nullptr;
+    const GameObject* before = nullptr;
+    if (!change.Target)
+    {
+        // A rename keeps the place
+        parent = FindParent(sceneRoot, change.Object.get());
+        before = parent ? NextSibling(*parent, change.Object.get()) : nullptr;
+    }
+    else if (change.Place == HierarchyPanel::Drop::Into)
+    {
+        parent = change.Target.get();
+    }
+    else
+    {
+        parent = FindParent(sceneRoot, change.Target.get());
+        before = change.Target.get();
+        if (parent && change.Place == HierarchyPanel::Drop::After)
+        {
+            before = NextSibling(*parent, before);
+            if (before == change.Object.get())
+            {
+                before = NextSibling(*parent, before);
+            }
+        }
+    }
+
+    if (parent)
+    {
+        MoveSceneObject(sceneRoot, change.Object, *parent, change.Name, before);
+    }
 }
 
 void Editor::DeleteSelected(GameObject& sceneRoot)
 {
     // The game keeps pointers to the objects it made, so only editor ones can go
     std::shared_ptr<GameObject> selected = GetSelected();
-    if (selected && !selected->GetSource().empty())
+    if (!selected || selected->GetSource().empty())
     {
-        sceneRoot.RemoveChild(selected.get());
+        return;
+    }
+
+    if (selected->GetSource() == "folder")
+    {
+        DeleteSceneFolder(sceneRoot, selected);
+        return;
+    }
+
+    if (GameObject* parent = FindParent(sceneRoot, selected.get()))
+    {
+        parent->RemoveChild(selected.get());
     }
 }
 

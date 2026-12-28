@@ -470,19 +470,30 @@ void SurvivorsGame::UpdatePlayerAim()
 }
 
 void SurvivorsGame::CreateFloor()
-{    
+{
     auto floorMaterial = std::make_shared<Material>(GetRenderer().GetDefaultShader());
-    floorMaterial->SetTexture("u_Texture1", std::make_shared<Texture>(FileSystem::GetTexturePath("Floor/floor_diffuse.png"), false, true), 0);
-    floorMaterial->SetTexture("u_SpecularMap", std::make_shared<Texture>(FileSystem::GetTexturePath("Floor/floor_specular.png")), 1);
-    floorMaterial->SetTexture("u_NormalMap", std::make_shared<Texture>(FileSystem::GetTexturePath("Floor/floor_normal.png")), 2);
+
+    auto setGround = [&floorMaterial](const std::string& sampler, const std::string& file, unsigned int slot, bool isColor)
+    {
+        const std::string path = FileSystem::GetTexturePath("PolyHaven/" + file + "_2k.jpg");
+        floorMaterial->SetTexture(sampler, std::make_shared<Texture>(path, false, isColor), slot);
+    };
+    // Slot 3 is taken by the shadow map
+    setGround("u_Texture1", "leaf_scattered_gravel_diff", 0, true);
+    setGround("u_NormalMap", "leaf_scattered_gravel_nor_gl", 2, false);
+    setGround("u_PatchDiffuse", "brown_mud_leaves_01_diff", 4, true);
+    setGround("u_PatchNormal", "brown_mud_leaves_01_nor_gl", 5, false);
+    setGround("u_PathDiffuse", "forest_ground_04_diff", 6, true);
+    setGround("u_PathNormal", "forest_ground_04_nor_gl", 7, false);
+    floorMaterial->SetFloat("u_IsTerrain", 1.0f);
     floorMaterial->SetFloat("u_HasDiffuseMap", 1.0f);
-    floorMaterial->SetFloat("u_HasSpecularMap", 1.0f);
-    floorMaterial->SetFloat("u_HasNormalMap", 1.0f);
+    floorMaterial->SetFloat("u_HasSpecularMap", 0.0f);
+    floorMaterial->SetFloat("u_HasNormalMap", 0.0f);
     floorMaterial->SetFloat("u_MixValue", 0.0f);
 
-    // One texture is 5x5 m, so 20 repeats cover the 100 m floor
+    // One texture is 4x4 m, so 35 repeats cover the 140 m floor
     auto floor = std::make_shared<GameObject>("Floor");
-    floor->SetMesh(Primitives::CreatePlane(100.0f, glm::vec3(1.0f), 20.0f));
+    floor->SetMesh(Primitives::CreatePlane(140.0f, glm::vec3(1.0f), 35.0f));
     floor->SetMaterial(floorMaterial);
     floor->transform.Position.y = FloorHeight;
     GetSceneRoot().AddChild(floor);

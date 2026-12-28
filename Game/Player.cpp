@@ -13,7 +13,7 @@ void Player::ResetStats()
 {
     m_MaxHealth = 100.0f;
     m_Health = m_MaxHealth;
-    m_MovementSpeed = 10.0f;
+    m_MovementSpeed = 5.0f;
 }
 
 void Player::Update(float deltaTime)
@@ -70,5 +70,7 @@ void Player::HandleMovement(float deltaTime)
     if (glm::length(direction) > 0.0f)
     {
         transform.Position += glm::normalize(direction) * m_MovementSpeed * deltaTime;
+        transform.Position.x = glm::clamp(transform.Position.x, -m_ArenaHalfSize, m_ArenaHalfSize);
+        transform.Position.z = glm::clamp(transform.Position.z, -m_ArenaHalfSize, m_ArenaHalfSize);
     }
 }

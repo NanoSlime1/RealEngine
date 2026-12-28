@@ -4,7 +4,7 @@
 
 #include "Core/Camera.h"
 
-// Camera above the player at a fixed angle, use wheel to zoom
+// Camera above the player at a fixed pitch, wheel to zoom, hold RMB to turn
 class TopDownCameraController
 {
 public:
@@ -26,6 +26,8 @@ public:
     float Pitch = -40.0f;
 
     float ZoomStep = 2.0f;
+    
+    float RotateSpeed = 0.25f;
     float MinDistance = 8.0f;
     float MaxDistance = 30.0f;
     float FollowSpeed = 8.0f;

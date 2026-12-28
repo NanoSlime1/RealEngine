@@ -6,6 +6,7 @@
 #include <iostream>
 #include <map>
 #include <sstream>
+#include <vector>
 
 #include "Core/Utils/FileSystem.h"
 #include "Renderer/Core/ModelLoader.h"
@@ -13,7 +14,9 @@
 #include "Scene/DirectionalLight.h"
 #include "Scene/GameObject.h"
 
-static void CollectObjects(GameObject& node, const std::string& path, std::map<std::string, GameObject*>& objects)
+// order gets the keys the way they stand in the hierarchy
+static void CollectObjects(GameObject& node, const std::string& path, std::map<std::string, GameObject*>& objects,
+                           std::vector<std::string>* order = nullptr)
 {
     // Siblings can share a name, the number keeps their keys apart
     std::string key = path;
@@ -22,16 +25,37 @@ static void CollectObjects(GameObject& node, const std::string& path, std::map<s
         key = path + "#" + std::to_string(i);
     }
     objects[key] = &node;
+    if (order)
+    {
+        order->push_back(key);
+    }
 
     for (const auto& child : node.GetChildren())
     {
-        CollectObjects(*child, key + "/" + child->GetName(), objects);
+        CollectObjects(*child, key + "/" + child->GetName(), objects, order);
     }
 }
 
 static std::ostream& operator<<(std::ostream& stream, const glm::vec3& value)
 {
     return stream << value.x << ' ' << value.y << ' ' << value.z;
+}
+
+static void WriteObject(std::ostream& file, const std::string& name, const GameObject& object)
+{
+    const Transform& transform = object.GetTransform();
+    file << "object " << std::quoted(name) << "  " << transform.Position << "  " << transform.Rotation
+         << "  " << transform.Scale;
+    if (!object.GetSource().empty())
+    {
+        file << "  " << std::quoted(object.GetSource());
+    }
+    file << '\n';
+
+    if (std::shared_ptr<PointLight> light = object.GetLight())
+    {
+        file << "light " << light->Color << "  " << light->Intensity << "  " << light->Radius << '\n';
+    }
 }
 
 static std::istream& operator>>(std::istream& stream, glm::vec3& value)
@@ -46,8 +70,8 @@ std::shared_ptr<GameObject> CreateSceneObject(const std::string& source, const s
     if (source.starts_with("model "))
     {
         const std::string file = source.substr(6);
-        // The same choice as in the game code, the mini characters have their textures the other way up
-        const bool flipUVs = !file.starts_with("MiniCharacters/");
+        // The same choice as in the game code, the Kenney packs have their textures the other way up
+        const bool flipUVs = !file.starts_with("MiniCharacters/") && !file.starts_with("Graveyard/");
         object = ModelLoader::LoadModel(FileSystem::GetModelPath(file), shader, flipUVs);
     }
     else if (source == "sphere" || source == "plane")
@@ -65,6 +89,10 @@ std::shared_ptr<GameObject> CreateSceneObject(const std::string& source, const s
         object->SetMaterial(material);
     }
 
+    else if (source == "folder")
+    {
+        object = std::make_shared<GameObject>();
+    }
     else if (source == "light")
     {
         object = std::make_shared<GameObject>();
@@ -83,28 +111,17 @@ std::shared_ptr<GameObject> CreateSceneObject(const std::string& source, const s
 bool SaveScene(const std::string& path, GameObject& root, const DirectionalLight& sun)
 {
     std::map<std::string, GameObject*> objects;
-    CollectObjects(root, root.GetName(), objects);
+    std::vector<std::string> order;
+    CollectObjects(root, root.GetName(), objects, &order);
 
     // Written aside first, so a failed save keeps the old file
     const std::string temporaryPath = path + ".tmp";
     std::ofstream file(temporaryPath);
 
     file << "sun " << sun.Direction << "  " << sun.Color << "  " << sun.Intensity << '\n';
-    for (const auto& [name, object] : objects)
+    for (const std::string& key : order)
     {
-        const Transform& transform = object->GetTransform();
-        file << "object " << std::quoted(name) << "  " << transform.Position << "  " << transform.Rotation
-             << "  " << transform.Scale;
-        if (!object->GetSource().empty())
-        {
-            file << "  " << std::quoted(object->GetSource());
-        }
-        file << '\n';
-
-        if (std::shared_ptr<PointLight> light = object->GetLight())
-        {
-            file << "light " << light->Color << "  " << light->Intensity << "  " << light->Radius << '\n';
-        }
+        WriteObject(file, key, *objects[key]);
     }
     file.close();
 
@@ -121,6 +138,102 @@ bool SaveScene(const std::string& path, GameObject& root, const DirectionalLight
 
     std::cout << "Scene saved: " << std::filesystem::absolute(path).string() << std::endl;
     return true;
+}
+
+std::string UniqueChildName(const GameObject& parent, const std::string& name, const GameObject* self)
+{
+    auto isTaken = [&](const std::string& candidate)
+    {
+        for (const auto& child : parent.GetChildren())
+        {
+            if (child.get() != self && child->GetName() == candidate)
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    std::string uniqueName = name;
+    for (int i = 2; isTaken(uniqueName); i++)
+    {
+        uniqueName = name + " " + std::to_string(i);
+    }
+    return uniqueName;
+}
+
+GameObject* FindParent(GameObject& node, const GameObject* target)
+{
+    for (const auto& child : node.GetChildren())
+    {
+        if (child.get() == target)
+        {
+            return &node;
+        }
+        if (GameObject* found = FindParent(*child, target))
+        {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+const GameObject* NextSibling(const GameObject& parent, const GameObject* child)
+{
+    const auto& children = parent.GetChildren();
+    for (size_t i = 0; i + 1 < children.size(); i++)
+    {
+        if (children[i].get() == child)
+        {
+            return children[i + 1].get();
+        }
+    }
+    return nullptr;
+}
+
+void MoveSceneObject(GameObject& root, const std::shared_ptr<GameObject>& object,
+                     GameObject& newParent, std::string name, const GameObject* before)
+{
+    GameObject* oldParent = FindParent(root, object.get());
+    if (!oldParent || name.empty())
+    {
+        return;
+    }
+
+    // These two split the keys in the scene file
+    for (char& symbol : name)
+    {
+        if (symbol == '/' || symbol == '#')
+        {
+            symbol = '_';
+        }
+    }
+    name = UniqueChildName(newParent, name, object.get());
+    if (oldParent == &newParent && name == object->GetName() && before == NextSibling(*oldParent, object.get()))
+    {
+        return;
+    }
+
+    oldParent->RemoveChild(object.get());
+    object->SetName(name);
+    newParent.InsertChild(object, before);
+}
+
+void DeleteSceneFolder(GameObject& root, const std::shared_ptr<GameObject>& folder)
+{
+    GameObject* parent = FindParent(root, folder.get());
+    if (!parent)
+    {
+        return;
+    }
+
+    const std::vector<std::shared_ptr<GameObject>> children = folder->GetChildren();
+    for (const auto& child : children)
+    {
+        MoveSceneObject(root, child, *parent, child->GetName(), folder.get());
+    }
+
+    parent->RemoveChild(folder.get());
 }
 
 bool LoadScene(const std::string& path, GameObject& root, DirectionalLight& sun, const std::shared_ptr<Shader>& shader)

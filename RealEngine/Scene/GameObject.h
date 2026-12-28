@@ -23,7 +23,7 @@ public:
     void SetMesh(std::shared_ptr<Mesh> mesh) { m_Mesh = mesh; }
     std::shared_ptr<Mesh> GetMesh() const { return m_Mesh; }
 
-    void SetMaterial(std::shared_ptr<Material> material) { m_Material = material; }
+    void SetMaterial(std::shared_ptr<Material> material) { m_Material = material; } 
     std::shared_ptr<Material> GetMaterial() const { return m_Material; }
 
     // Its Position is ignored, the light sits where the object is
@@ -35,18 +35,17 @@ public:
     const std::string& GetSource() const { return m_Source; }
 
     void AddChild(std::shared_ptr<GameObject> child);
+    // Before the given child, at the end when it is null
+    void InsertChild(std::shared_ptr<GameObject> child, const GameObject* before);
     void RemoveChild(const GameObject* child);
     const std::vector<std::shared_ptr<GameObject>>& GetChildren() const { return m_Children; }
 
     // Called every frame, like AActor::Tick. Overrides should call GameObject::Update to update children
     virtual void Update(float deltaTime);
 
-    void Draw(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& parentMatrix = glm::mat4(1.0f)) const;
-
-    // For the shadow pass
+    // For the selection mask, everything else is drawn instanced by the Renderer
     void DrawDepth(const Shader& depthShader, const glm::mat4& lightViewProjection, const glm::mat4& parentMatrix = glm::mat4(1.0f)) const;
-
-public:
+    
     Transform transform;
 
 private:

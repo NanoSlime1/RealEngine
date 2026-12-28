@@ -1,6 +1,7 @@
 #include "TopDownCameraController.h"
 
 #include <cmath>
+#include <GLFW/glfw3.h>
 #include <imgui.h>
 
 #include "Core/InputSystem.h"
@@ -16,6 +17,12 @@ void TopDownCameraController::Update(const glm::vec3& target, float deltaTime, b
     if (canControl && scroll != 0.0f && !ImGui::GetIO().WantCaptureMouse)
     {
         m_Distance = glm::clamp(m_Distance - scroll * ZoomStep, MinDistance, MaxDistance);
+    }
+
+    if (canControl && InputSystem::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT) && !ImGui::GetIO().WantCaptureMouse)
+    {
+        // Wrapped to -180..180, the range of the debug slider
+        Yaw = std::remainder(Yaw + InputSystem::GetMouseOffsetX() * RotateSpeed, 360.0f);
     }
 
     // Smooth follow

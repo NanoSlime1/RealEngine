@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <glad/glad.h>
 #include "Renderer.h"
 
@@ -18,22 +19,16 @@ namespace
             FileSystem::GetShaderPath(fragmentFile).c_str()
         );
     }
+}
 
-    void CollectLamps(const GameObject& object, const glm::mat4& parentMatrix, std::vector<PointLight>& outLamps)
+static glm::vec3 GetViewCenter(const Camera& camera)
+{
+    glm::vec3 center = camera.Position;
+    if (camera.Front.y < -0.01f)
     {
-        const glm::mat4 world = parentMatrix * object.GetTransform().GetModelMatrix();
-
-        if (std::shared_ptr<PointLight> light = object.GetLight())
-        {
-            outLamps.push_back(*light);
-            outLamps.back().Position = world[3];
-        }
-
-        for (const auto& child : object.GetChildren())
-        {
-            CollectLamps(*child, world, outLamps);
-        }
+        center += camera.Front * (-camera.Position.y / camera.Front.y);
     }
+    return center;
 }
 
 Renderer::Renderer()
@@ -47,7 +42,6 @@ Renderer::Renderer()
     m_GizmoShader = LoadShader("gizmo.vert", "gizmo.frag");
     m_SphereMesh = Primitives::CreateSphere();
 
-    m_ShadowDepthShader = LoadShader("shadow_depth.vert", "shadow_depth.frag");
     m_ShadowMap = std::make_unique<ShadowMap>(2048);
 
     // Real size is set every frame from the window
@@ -80,14 +74,14 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
 
     {
         PROFILE_SCOPE("Collect Instances");
-        CollectInstances(entityManager);
+        CollectInstances(sceneRoot, entityManager);
     }
 
     glm::mat4 lightSpaceMatrix = ComputeLightSpaceMatrix(lightDirection, camera);
     {
         PROFILE_SCOPE("Shadow Pass");
         GpuPassScope gpuPass(m_GpuProfiler, "Shadow Pass");
-        RenderShadowMap(sceneRoot, lightSpaceMatrix);
+        RenderShadowMap(lightSpaceMatrix);
     }
 
     {
@@ -139,54 +133,57 @@ void Renderer::RenderScenePass(const Camera& camera, const Window& window, const
     constexpr unsigned int shadowMapSlot = 3;
     m_ShadowMap->BindTexture(shadowMapSlot);
 
-    // Lamps go first, so bullets and flashes can't push them out of the array
-    std::vector<PointLight> lamps;
-    CollectLamps(sceneRoot, glm::mat4(1.0f), lamps);
-    std::vector<PointLight> lights = lamps;
+    // Lamps far from the view are skipped, and some slots stay free for bullets and flashes
+    constexpr int reservedForDynamic = 8;
+    const int reserved = std::min(static_cast<int>(m_DynamicLights.size()), reservedForDynamic);
+    const int lampCount = std::min(static_cast<int>(m_Lamps.size()), MaxDynamicLights - reserved);
+
+    const glm::vec3 viewCenter = GetViewCenter(camera);
+    std::partial_sort(m_Lamps.begin(), m_Lamps.begin() + lampCount, m_Lamps.end(),
+        [&viewCenter](const PointLight& a, const PointLight& b)
+        {
+            return glm::distance(a.Position, viewCenter) - a.Radius < glm::distance(b.Position, viewCenter) - b.Radius;
+        });
+
+    std::vector<PointLight> lights(m_Lamps.begin(), m_Lamps.begin() + lampCount);
     lights.insert(lights.end(), m_DynamicLights.begin(), m_DynamicLights.end());
     if (lights.size() > MaxDynamicLights)
     {
         lights.resize(MaxDynamicLights);
     }
 
-    // Both shaders use default.frag, so both need the same lighting uniforms
-    for (Shader* shader : { m_DefaultShader.get(), m_InstancedShader.get() })
+    Shader* shader = m_InstancedShader.get();
+    shader->Use();
+    shader->SetInt("u_ShadowMap", shadowMapSlot);
+    shader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
+
+    shader->SetVec3("u_LightDirection", lightDirection);
+    shader->SetVec3("u_LightColor", sun.Color * sun.Intensity);
+
+    shader->SetInt("u_DynamicLightCount", static_cast<int>(lights.size()));
+    for (int i = 0; i < static_cast<int>(lights.size()); ++i)
     {
-        shader->Use();
-        shader->SetInt("u_ShadowMap", shadowMapSlot);
-        shader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
-
-        shader->SetVec3("u_LightDirection", lightDirection);
-        shader->SetVec3("u_LightColor", sun.Color * sun.Intensity);
-
-        shader->SetInt("u_DynamicLightCount", static_cast<int>(lights.size()));
-        for (int i = 0; i < static_cast<int>(lights.size()); ++i)
-        {
-            const PointLight& light = lights[i];
-            std::string index = "[" + std::to_string(i) + "]";
-            shader->SetVec3("u_DynamicLightPositions" + index, light.Position);
-            shader->SetVec3("u_DynamicLightColors" + index, light.Color * light.Intensity);
-            shader->SetFloat("u_DynamicLightRadii" + index, glm::max(light.Radius, 0.001f));
-        }
+        const PointLight& light = lights[i];
+        std::string index = "[" + std::to_string(i) + "]";
+        shader->SetVec3("u_DynamicLightPositions" + index, light.Position);
+        shader->SetVec3("u_DynamicLightColors" + index, light.Color * light.Intensity);
+        shader->SetFloat("u_DynamicLightRadii" + index, glm::max(light.Radius, 0.001f));
     }
-
-    sceneRoot.Draw(view, projection);
 
     for (const InstanceBatch& batch : m_Batches)
     {
-        batch.MaterialPtr->Bind();
+        batch.MaterialPtr->Bind(*shader);
 
-        Shader& shader = *batch.MaterialPtr->GetShader();
-        shader.SetMat4("u_ViewProjection", projection * view);
-        shader.SetVec3("u_ViewPos", camera.Position);
-        shader.SetInt("u_InstanceOffset", static_cast<int>(batch.StartIndexInSSBO));
+        shader->SetMat4("u_ViewProjection", projection * view);
+        shader->SetVec3("u_ViewPos", camera.Position);
+        shader->SetInt("u_InstanceOffset", static_cast<int>(batch.StartIndexInSSBO));
 
         batch.MeshPtr->DrawInstanced(batch.Count);
     }
 
     if (m_Settings.ShowLightMarkers)
     {
-        RenderGizmos(lamps, projection * view);
+        RenderGizmos(m_Lamps, projection * view);
     }
 
     m_MultisampleFramebuffer->ResolveTo(*m_SceneFramebuffer);
@@ -255,13 +252,16 @@ void Renderer::AddPointLight(const PointLight& light)
     }
 }
 
-void Renderer::CollectInstances(ECS::EntityManager& entityManager)
+void Renderer::CollectInstances(const GameObject& sceneRoot, ECS::EntityManager& entityManager)
 {
     for (auto& [key, instances] : m_InstancesByBatch)
     {
         instances.Matrices.clear();
         instances.Flashes.clear();
     }
+
+    m_Lamps.clear();
+    CollectSceneObjects(sceneRoot, glm::mat4(1.0f));
 
     // Neighbours in an archetype almost always share mesh and material, so the map is rarely searched
     std::pair<Mesh*, Material*> lastKey = { nullptr, nullptr };
@@ -308,12 +308,9 @@ void Renderer::CollectInstances(ECS::EntityManager& entityManager)
     m_InstanceFlashSSBO->Bind(1);
 }
 
-void Renderer::RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix)
+void Renderer::RenderShadowMap(const glm::mat4& lightSpaceMatrix)
 {
     m_ShadowMap->BeginRender();
-    m_ShadowDepthShader->Use();
-    sceneRoot.DrawDepth(*m_ShadowDepthShader, lightSpaceMatrix);
-
     m_ShadowDepthInstancedShader->Use();
     m_ShadowDepthInstancedShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
     for (const InstanceBatch& batch : m_Batches)
@@ -325,17 +322,36 @@ void Renderer::RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lig
     m_ShadowMap->EndRender();
 }
 
+void Renderer::CollectSceneObjects(const GameObject& object, const glm::mat4& parentMatrix)
+{
+    const glm::mat4 world = parentMatrix * object.GetTransform().GetModelMatrix();
+
+    if (object.GetMesh() && object.GetMaterial())
+    {
+        BatchInstances& instances = m_InstancesByBatch[{ object.GetMesh().get(), object.GetMaterial().get() }];
+        instances.Matrices.push_back(world);
+        instances.Flashes.push_back(0.0f);
+    }
+
+    if (std::shared_ptr<PointLight> light = object.GetLight())
+    {
+        m_Lamps.push_back(*light);
+        m_Lamps.back().Position = world[3];
+    }
+
+    for (const auto& child : object.GetChildren())
+    {
+        CollectSceneObjects(*child, world);
+    }
+}
+
 glm::mat4 Renderer::ComputeLightSpaceMatrix(const glm::vec3& lightDirection, const Camera& camera) const
 {
     constexpr float halfSize = 20.0f;
     constexpr float distance = 30.0f;
 
     // The box follows the point where the camera looks at the ground
-    glm::vec3 center = camera.Position;
-    if (camera.Front.y < -0.01f)
-    {
-        center += camera.Front * (-camera.Position.y / camera.Front.y);
-    }
+    const glm::vec3 center = GetViewCenter(camera);
 
     glm::vec3 up = std::abs(lightDirection.y) > 0.99f ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
 

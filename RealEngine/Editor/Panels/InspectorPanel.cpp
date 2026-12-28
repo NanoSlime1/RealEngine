@@ -78,6 +78,13 @@ void InspectorPanel::Draw(GameObject* selected)
 
     ImGui::Text("%s", selected->GetName().c_str());
 
+    if (selected->GetSource() == "folder")
+    {
+        ImGui::Text("Folder, objects: %zu", selected->GetChildren().size());
+        ImGui::End();
+        return;
+    }
+
     ImGui::SeparatorText("Transform");
     Transform& transform = selected->GetTransform();
     DrawVec3Control("Position", transform.Position, 0.05f, 0.0f);
