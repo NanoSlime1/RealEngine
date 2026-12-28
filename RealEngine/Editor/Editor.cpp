@@ -1,10 +1,13 @@
 #include "Editor.h"
 
-#include <imgui.h>
 #include <imgui_internal.h>
 #include <cfloat>
+#include <filesystem>
+#include <glm/gtc/type_ptr.hpp>
 #include "Core/InputSystem.h"
+#include "Core/Utils/FileSystem.h"
 #include "Scene/Raycast.h"
+#include "Scene/SceneFile.h"
 
 void Editor::Initialize(GLFWwindow* window)
 {
@@ -55,10 +58,28 @@ void Editor::Update(float deltaTime, bool canFlyCamera)
     {
         m_Camera.Update(deltaTime);
     }
+    
+    // W and E also move the flying camera, so the gizmo keys wait until RMB is released
+    else if (!ImGui::GetIO().WantTextInput && !ImGuizmo::IsUsing())
+    {
+        if (InputSystem::IsKeyJustPressed(GLFW_KEY_W))
+        {
+            m_GizmoOperation = ImGuizmo::TRANSLATE;
+        }
+        if (InputSystem::IsKeyJustPressed(GLFW_KEY_E))
+        {
+            m_GizmoOperation = ImGuizmo::ROTATE;
+        }
+        if (InputSystem::IsKeyJustPressed(GLFW_KEY_R))
+        {
+            m_GizmoOperation = ImGuizmo::SCALE;
+        }
+    }
 }
 
 void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::EntityManager& entityManager,
-                  DirectionalLight& sun, PointLight& pointLight, RenderSettings& renderSettings)
+                  DirectionalLight& sun, RenderSettings& renderSettings,
+                  const std::shared_ptr<Shader>& shader)
 {
     if (!m_IsVisible)
     {
@@ -66,13 +87,18 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
         return;
     }
     
-    DrawMenuBar();
+    if (!m_IsPlaying && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
+    {
+        DeleteSelected(*sceneRoot);
+    }
+
+    DrawMenuBar(*sceneRoot, sun, shader);
     
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 
     if (m_PanelVisible["Debug"])
     {
-        m_DebugPanel.Draw(sun, pointLight);
+        m_DebugPanel.Draw(sun);
     }
     if (m_PanelVisible["Hierarchy"])
     {
@@ -104,14 +130,87 @@ void Editor::Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::Entit
     }
 }
 
-void Editor::PickObject(const std::shared_ptr<GameObject>& sceneRoot, const Camera& camera)
+static bool FindWorldMatrix(const GameObject& node, const GameObject* target, const glm::mat4& parentMatrix,
+                            glm::mat4& outWorld, glm::mat4& outParent)
 {
-    if (!m_IsVisible || !ImGui::IsMouseClicked(ImGuiMouseButton_Left) || m_ImGuiLayer.WantsMouse() || m_IsCameraControlled)
+    glm::mat4 world = parentMatrix * node.GetTransform().GetModelMatrix();
+    if (&node == target)
+    {
+        outWorld = world;
+        outParent = parentMatrix;
+        return true;
+    }
+
+    for (const auto& child : node.GetChildren())
+    {
+        if (FindWorldMatrix(*child, target, world, outWorld, outParent))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Editor::DrawGizmo(const std::shared_ptr<GameObject>& sceneRoot, const Camera& camera) const
+{
+    std::shared_ptr<GameObject> selected = GetSelected();
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    
+    if (!m_IsVisible || !selected || viewport->Size.y <= 0.0f)
     {
         return;
     }
 
-    // With viewports enabled the mouse position is in desktop coordinates
+    glm::mat4 view = camera.GetViewMatrix();
+    glm::mat4 projection = camera.GetProjectionMatrix(viewport->Size.x / viewport->Size.y);
+    glm::mat4 matrix(1.0f);
+    glm::mat4 parentMatrix(1.0f);
+    FindWorldMatrix(*sceneRoot, selected.get(), glm::mat4(1.0f), matrix, parentMatrix);
+
+    ImGuizmo::BeginFrame();
+    ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList(ImGui::GetMainViewport()));
+    ImGuizmo::SetRect(viewport->Pos.x, viewport->Pos.y, viewport->Size.x, viewport->Size.y);
+    
+    bool isChanged = ImGuizmo::Manipulate(glm::value_ptr(view), glm::value_ptr(projection),
+                         m_GizmoOperation, ImGuizmo::WORLD, glm::value_ptr(matrix));
+
+    if (isChanged)
+    {
+        glm::mat4 local = inverse(parentMatrix) * matrix;
+        Transform& transform = selected->GetTransform();
+
+        // Only the dragged part is written, so moving never rewrites the angles
+        if (m_GizmoOperation == ImGuizmo::TRANSLATE)
+        {
+            transform.Position = local[3];
+            return;
+        }
+
+        glm::vec3 scale(glm::length(local[0]), glm::length(local[1]), glm::length(local[2]));
+        if (m_GizmoOperation == ImGuizmo::SCALE)
+        {
+            transform.Scale = scale;
+            return;
+        }
+
+        glm::mat4 rotation(1.0f);
+        rotation[0] = local[0] / scale.x;
+        rotation[1] = local[1] / scale.y;
+        rotation[2] = local[2] / scale.z;
+
+        glm::vec3 angles;
+        glm::extractEulerAngleXYZ(rotation, angles.x, angles.y, angles.z);
+        transform.Rotation = glm::degrees(angles);
+    }
+}
+
+void Editor::PickObject(const std::shared_ptr<GameObject>& sceneRoot, const Camera& camera)
+{
+    if (!m_IsVisible || !ImGui::IsMouseClicked(ImGuiMouseButton_Left) || m_ImGuiLayer.WantsMouse() || m_IsCameraControlled || (GetSelected() && ImGuizmo::IsOver()))
+    {
+        return;
+    }
+    
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImVec2 mouse = ImGui::GetMousePos();
 
@@ -193,7 +292,7 @@ void Editor::RegisterSettings()
     ImGui::AddSettingsHandler(&handler);
 }
 
-void Editor::DrawMenuBar()
+void Editor::DrawMenuBar(GameObject& sceneRoot, DirectionalLight& sun, const std::shared_ptr<Shader>& shader)
 {
     if (ImGui::BeginMainMenuBar())
     {
@@ -217,7 +316,106 @@ void Editor::DrawMenuBar()
             m_IsPlaying = !m_IsPlaying;
         }
         
+        if (ImGui::BeginMenu("Add", !m_IsPlaying))
+        {
+            DrawAddMenu(sceneRoot, shader);
+            ImGui::EndMenu();
+        }
+
+        // The game moves objects while playing, that state is not the scene
+        ImGui::BeginDisabled(m_IsPlaying);
+        if (ImGui::Button("Save"))
+        {
+            SaveScene(SceneFilePath, sceneRoot, sun);
+        }
+        if (ImGui::Button("Load"))
+        {
+            LoadScene(SceneFilePath, sceneRoot, sun, shader);
+        }
+        ImGui::EndDisabled();
+
         ImGui::EndMainMenuBar();
+    }
+}
+
+void Editor::DrawAddMenu(GameObject& sceneRoot, const std::shared_ptr<Shader>& shader)
+{
+    if (ImGui::MenuItem("Sphere"))
+    {
+        AddObject(sceneRoot, "sphere", "Sphere", shader);
+    }
+    if (ImGui::MenuItem("Plane"))
+    {
+        AddObject(sceneRoot, "plane", "Plane", shader);
+    }
+
+    if (ImGui::MenuItem("Point Light"))
+    {
+        AddObject(sceneRoot, "light", "Point Light", shader);
+    }
+
+    if (ImGui::BeginMenu("Model"))
+    {
+        const std::filesystem::path folder = FileSystem::GetModelPath("");
+        std::error_code error;
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(folder, error))
+        {
+            const std::filesystem::path extension = entry.path().extension();
+            if (extension != ".obj" && extension != ".fbx" && extension != ".gltf" && extension != ".glb")
+            {
+                continue;
+            }
+
+            const std::string file = entry.path().lexically_relative(folder).generic_string();
+            if (ImGui::MenuItem(file.c_str()))
+            {
+                AddObject(sceneRoot, "model " + file, entry.path().stem().string(), shader);
+            }
+        }
+        ImGui::EndMenu();
+    }
+}
+
+void Editor::AddObject(GameObject& sceneRoot, const std::string& source, const std::string& name,
+                       const std::shared_ptr<Shader>& shader)
+{
+    std::shared_ptr<GameObject> object = CreateSceneObject(source, shader);
+    if (!object)
+    {
+        return;
+    }
+
+    // The scene file finds objects by name, so it has to be unique
+    auto isTaken = [&sceneRoot](const std::string& candidate)
+    {
+        for (const auto& child : sceneRoot.GetChildren())
+        {
+            if (child->GetName() == candidate)
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+    std::string uniqueName = name;
+    for (int i = 2; isTaken(uniqueName); i++)
+    {
+        uniqueName = name + " " + std::to_string(i);
+    }
+    object->SetName(uniqueName);
+
+    object->transform.Position = m_Camera.Position + m_Camera.Front * 5.0f;
+    sceneRoot.AddChild(object);
+    m_HierarchyPanel.SetSelected(object);
+}
+
+void Editor::DeleteSelected(GameObject& sceneRoot)
+{
+    // The game keeps pointers to the objects it made, so only editor ones can go
+    std::shared_ptr<GameObject> selected = GetSelected();
+    if (selected && !selected->GetSource().empty())
+    {
+        sceneRoot.RemoveChild(selected.get());
     }
 }
 

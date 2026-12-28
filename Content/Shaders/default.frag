@@ -25,11 +25,7 @@ uniform vec3 u_ViewPos;
 uniform vec3 u_LightDirection;
 uniform vec3 u_LightColor;
 
-uniform vec3 u_PointLightPosition;
-uniform vec3 u_PointLightColor;
-uniform float u_PointLightRadius;
-
-// Lights without shadows, like bullets. Size must match Renderer.h
+// Point lights without shadows: scene lamps, bullets, flashes. Size must match Renderer.h
 const int MaxDynamicLights = 16;
 uniform int u_DynamicLightCount;
 uniform vec3 u_DynamicLightPositions[MaxDynamicLights];
@@ -120,13 +116,7 @@ void main()
     float shadow = CalculateShadow(normalize(v_Normal), toSun);
     color += (1.0 - shadow) * CalculateLight(toSun, u_LightColor, normal, toCamera, baseColor.rgb, specularMask);
 
-    // Point light, smoothly to zero at radius
-    vec3 toPointLight = u_PointLightPosition - v_WorldPos;
-    float distance = length(toPointLight);
-    float falloff = clamp(1.0 - distance / u_PointLightRadius, 0.0, 1.0);
-    float attenuation = falloff * falloff;
-    color += attenuation * CalculateLight(toPointLight / distance, u_PointLightColor, normal, toCamera, baseColor.rgb, specularMask);
-
+    // Smoothly to zero at radius
     for (int i = 0; i < u_DynamicLightCount; ++i)
     {
         vec3 toLight = u_DynamicLightPositions[i] - v_WorldPos;

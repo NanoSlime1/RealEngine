@@ -27,8 +27,11 @@ void Raycast(const std::shared_ptr<GameObject>& object, const glm::mat4& parentM
 {
     glm::mat4 world = parentMatrix * object->transform.GetModelMatrix();
 
-    if (object->GetMesh())
+    if (object->GetMesh() || object->GetLight())
     {
+        // A light has no mesh, the box is a bit bigger than its marker
+        AABB box = object->GetMesh() ? object->GetMesh()->GetBoundingBox() : AABB{ glm::vec3(-0.15f), glm::vec3(0.15f) };
+
         glm::mat4 inverseWorld = glm::inverse(world);
         glm::vec3 localOrigin = glm::vec3(inverseWorld * glm::vec4(origin, 1.0f));
         // Not normalized, so the distance stays in world units
@@ -36,7 +39,7 @@ void Raycast(const std::shared_ptr<GameObject>& object, const glm::mat4& parentM
 
         float distance;
         // A negative distance means the ray starts inside the box
-        if (RayIntersectsAABB(localOrigin, localDirection, object->GetMesh()->GetBoundingBox(), distance)
+        if (RayIntersectsAABB(localOrigin, localDirection, box, distance)
             && distance >= 0.0f && distance < closest)
         {
             outHit = object;

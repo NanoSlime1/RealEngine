@@ -3,9 +3,8 @@
 #include <imgui.h>
 
 #include "Scene/DirectionalLight.h"
-#include "Scene/PointLight.h"
 
-void DebugPanel::Draw(DirectionalLight& sun, PointLight& pointLight)
+void DebugPanel::Draw(DirectionalLight& sun)
 {
     const ImVec2 origin = ImGui::GetMainViewport()->Pos;
     ImGui::SetNextWindowPos(ImVec2(origin.x + 10.0f, origin.y + 10.0f), ImGuiCond_FirstUseEver);
@@ -21,14 +20,6 @@ void DebugPanel::Draw(DirectionalLight& sun, PointLight& pointLight)
     ImGui::DragFloat3("Direction", &sun.Direction.x, 0.01f, -1.0f, 1.0f);
     ImGui::ColorEdit3("Color", &sun.Color.x);
     ImGui::SliderFloat("Intensity", &sun.Intensity, 0.0f, 5.0f);
-    ImGui::PopID();
-
-    ImGui::PushID("PointLight");
-    ImGui::SeparatorText("Point Light");
-    ImGui::DragFloat3("Position", &pointLight.Position.x, 0.05f);
-    ImGui::ColorEdit3("Color", &pointLight.Color.x);
-    ImGui::SliderFloat("Intensity", &pointLight.Intensity, 0.0f, 10.0f);
-    ImGui::SliderFloat("Radius", &pointLight.Radius, 0.1f, 20.0f);
     ImGui::PopID();
 
     ImGui::End();

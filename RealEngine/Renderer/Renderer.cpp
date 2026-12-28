@@ -18,6 +18,22 @@ namespace
             FileSystem::GetShaderPath(fragmentFile).c_str()
         );
     }
+
+    void CollectLamps(const GameObject& object, const glm::mat4& parentMatrix, std::vector<PointLight>& outLamps)
+    {
+        const glm::mat4 world = parentMatrix * object.GetTransform().GetModelMatrix();
+
+        if (std::shared_ptr<PointLight> light = object.GetLight())
+        {
+            outLamps.push_back(*light);
+            outLamps.back().Position = world[3];
+        }
+
+        for (const auto& child : object.GetChildren())
+        {
+            CollectLamps(*child, world, outLamps);
+        }
+    }
 }
 
 Renderer::Renderer()
@@ -54,7 +70,7 @@ Renderer::Renderer()
 }
 
 void Renderer::Render(const Camera& camera, const Window& window, const GameObject& sceneRoot,
-                      ECS::EntityManager& entityManager, const DirectionalLight& sun, const PointLight& pointLight)
+                      ECS::EntityManager& entityManager, const DirectionalLight& sun)
 {
     glm::vec3 lightDirection = glm::length(sun.Direction) > 0.0001f
         ? glm::normalize(sun.Direction)
@@ -77,7 +93,7 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
     {
         PROFILE_SCOPE("Scene Pass");
         GpuPassScope gpuPass(m_GpuProfiler, "Scene Pass");
-        RenderScenePass(camera, window, sceneRoot, sun, pointLight, lightDirection, lightSpaceMatrix);
+        RenderScenePass(camera, window, sceneRoot, sun, lightDirection, lightSpaceMatrix);
     }
 
     // The fullscreen passes cover every pixel, depth would only get in the way
@@ -102,7 +118,7 @@ void Renderer::Render(const Camera& camera, const Window& window, const GameObje
 }
 
 void Renderer::RenderScenePass(const Camera& camera, const Window& window, const GameObject& sceneRoot,
-                               const DirectionalLight& sun, const PointLight& pointLight,
+                               const DirectionalLight& sun,
                                const glm::vec3& lightDirection, const glm::mat4& lightSpaceMatrix)
 {
     m_MultisampleFramebuffer->Resize(window.GetWidth(), window.GetHeight());
@@ -111,6 +127,7 @@ void Renderer::RenderScenePass(const Camera& camera, const Window& window, const
     m_MaskFramebuffer->Resize(window.GetWidth(), window.GetHeight());
     
     m_MultisampleFramebuffer->Bind();
+    
     // Linear value, gamma in post.frag brightens it a lot
     glClearColor(0.01f, 0.01f, 0.013f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -122,6 +139,16 @@ void Renderer::RenderScenePass(const Camera& camera, const Window& window, const
     constexpr unsigned int shadowMapSlot = 3;
     m_ShadowMap->BindTexture(shadowMapSlot);
 
+    // Lamps go first, so bullets and flashes can't push them out of the array
+    std::vector<PointLight> lamps;
+    CollectLamps(sceneRoot, glm::mat4(1.0f), lamps);
+    std::vector<PointLight> lights = lamps;
+    lights.insert(lights.end(), m_DynamicLights.begin(), m_DynamicLights.end());
+    if (lights.size() > MaxDynamicLights)
+    {
+        lights.resize(MaxDynamicLights);
+    }
+
     // Both shaders use default.frag, so both need the same lighting uniforms
     for (Shader* shader : { m_DefaultShader.get(), m_InstancedShader.get() })
     {
@@ -132,14 +159,10 @@ void Renderer::RenderScenePass(const Camera& camera, const Window& window, const
         shader->SetVec3("u_LightDirection", lightDirection);
         shader->SetVec3("u_LightColor", sun.Color * sun.Intensity);
 
-        shader->SetVec3("u_PointLightPosition", pointLight.Position);
-        shader->SetVec3("u_PointLightColor", pointLight.Color * pointLight.Intensity);
-        shader->SetFloat("u_PointLightRadius", glm::max(pointLight.Radius, 0.001f));
-
-        shader->SetInt("u_DynamicLightCount", static_cast<int>(m_DynamicLights.size()));
-        for (int i = 0; i < static_cast<int>(m_DynamicLights.size()); ++i)
+        shader->SetInt("u_DynamicLightCount", static_cast<int>(lights.size()));
+        for (int i = 0; i < static_cast<int>(lights.size()); ++i)
         {
-            const PointLight& light = m_DynamicLights[i];
+            const PointLight& light = lights[i];
             std::string index = "[" + std::to_string(i) + "]";
             shader->SetVec3("u_DynamicLightPositions" + index, light.Position);
             shader->SetVec3("u_DynamicLightColors" + index, light.Color * light.Intensity);
@@ -163,7 +186,7 @@ void Renderer::RenderScenePass(const Camera& camera, const Window& window, const
 
     if (m_Settings.ShowLightMarkers)
     {
-        RenderGizmos(pointLight, projection * view);
+        RenderGizmos(lamps, projection * view);
     }
 
     m_MultisampleFramebuffer->ResolveTo(*m_SceneFramebuffer);
@@ -357,15 +380,18 @@ void Renderer::DrawSelected(const GameObject& object, const glm::mat4& parentMat
     }
 }
 
-void Renderer::RenderGizmos(const PointLight& pointLight, const glm::mat4& viewProjection)
+void Renderer::RenderGizmos(const std::vector<PointLight>& lamps, const glm::mat4& viewProjection)
 {
     constexpr float gizmoSize = 0.08f;
 
-    glm::mat4 model = glm::translate(glm::mat4(1.0f), pointLight.Position);
-    model = glm::scale(model, glm::vec3(gizmoSize));
-
     m_GizmoShader->Use();
-    m_GizmoShader->SetMat4("u_MVP", viewProjection * model);
-    m_GizmoShader->SetVec3("u_Color", pointLight.Color);
-    m_SphereMesh->Draw();
+    for (const PointLight& lamp : lamps)
+    {
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), lamp.Position);
+        model = glm::scale(model, glm::vec3(gizmoSize));
+
+        m_GizmoShader->SetMat4("u_MVP", viewProjection * model);
+        m_GizmoShader->SetVec3("u_Color", lamp.Color);
+        m_SphereMesh->Draw();
+    }
 }

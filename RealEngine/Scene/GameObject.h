@@ -6,6 +6,7 @@
 #include "Renderer/Core/Mesh.h"
 #include "Renderer/Core/Material.h"
 #include "Renderer/Core/Transform.h"
+#include "Scene/PointLight.h"
 
 class GameObject
 {
@@ -25,7 +26,16 @@ public:
     void SetMaterial(std::shared_ptr<Material> material) { m_Material = material; }
     std::shared_ptr<Material> GetMaterial() const { return m_Material; }
 
+    // Its Position is ignored, the light sits where the object is
+    void SetLight(std::shared_ptr<PointLight> light) { m_Light = light; }
+    std::shared_ptr<PointLight> GetLight() const { return m_Light; }
+
+    // How the editor made the object, like "sphere". Empty for objects made by code
+    void SetSource(const std::string& source) { m_Source = source; }
+    const std::string& GetSource() const { return m_Source; }
+
     void AddChild(std::shared_ptr<GameObject> child);
+    void RemoveChild(const GameObject* child);
     const std::vector<std::shared_ptr<GameObject>>& GetChildren() const { return m_Children; }
 
     // Called every frame, like AActor::Tick. Overrides should call GameObject::Update to update children
@@ -41,8 +51,10 @@ public:
 
 private:
     std::string m_Name;
+    std::string m_Source;
     std::shared_ptr<Mesh> m_Mesh;
     std::shared_ptr<Material> m_Material;
+    std::shared_ptr<PointLight> m_Light;
     
     std::vector<std::shared_ptr<GameObject>> m_Children;
 };

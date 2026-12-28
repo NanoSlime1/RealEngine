@@ -13,6 +13,11 @@ void GameObject::AddChild(std::shared_ptr<GameObject> child)
     }
 }
 
+void GameObject::RemoveChild(const GameObject* child)
+{
+    std::erase_if(m_Children, [child](const std::shared_ptr<GameObject>& item) { return item.get() == child; });
+}
+
 void GameObject::Update(float deltaTime)
 {
     for (const auto& child : m_Children)

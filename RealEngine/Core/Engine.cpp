@@ -3,6 +3,7 @@
 
 #include "Core/InputSystem.h"
 #include "Core/Profiler.h"
+#include "Scene/SceneFile.h"
 
 Engine::Engine(const WindowSettings& windowSettings)
     : m_WindowSettings(windowSettings),
@@ -42,6 +43,11 @@ bool Engine::Initialize()
     m_Renderer = std::make_unique<Renderer>();
     m_SceneRoot = std::make_shared<GameObject>("Scene");
 
+    auto lamp = std::make_shared<GameObject>("Point Light");
+    lamp->SetLight(std::make_shared<PointLight>());
+    lamp->transform.Position = lamp->GetLight()->Position;
+    m_SceneRoot->AddChild(lamp);
+
     m_IsRunning = true;
     return true;
 }
@@ -52,6 +58,8 @@ void Engine::Run()
     {
         m_Game->OnStart();
     }
+    
+    LoadScene(SceneFilePath, *m_SceneRoot, m_Sun, m_Renderer->GetDefaultShader());
     m_LastFrameTime = glfwGetTime();
 
     while (m_IsRunning && !m_Window.ShouldClose())
@@ -91,8 +99,10 @@ void Engine::Run()
             if (IsEditorActive())
             {
                 m_Editor.PickObject(m_SceneRoot, GetActiveCamera());
+                m_Editor.DrawGizmo(m_SceneRoot, GetActiveCamera());
             }
-            m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_PointLight, m_Renderer->GetSettings());
+            m_Editor.Draw(m_SceneRoot, m_EntityManager, m_Sun, m_Renderer->GetSettings(),
+                          m_Renderer->GetDefaultShader());
         }
         
         // Checked after Draw, so both F5 and the button are caught
@@ -115,7 +125,7 @@ void Engine::Run()
             m_Renderer->GetSettings().ShowLightMarkers = IsEditorActive();
             m_Renderer->SetSelectedObject(IsEditorActive() ? m_Editor.GetSelected().get() : nullptr);
             
-            m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun, m_PointLight);
+            m_Renderer->Render(camera, m_Window, *m_SceneRoot, m_EntityManager, m_Sun);
         }
         {
             PROFILE_SCOPE("ImGui Render");

@@ -84,6 +84,14 @@ void InspectorPanel::Draw(GameObject* selected)
     DrawVec3Control("Rotation", transform.Rotation, 0.5f, 0.0f);
     DrawVec3Control("Scale", transform.Scale, 0.01f, 1.0f);
 
+    if (std::shared_ptr<PointLight> light = selected->GetLight())
+    {
+        ImGui::SeparatorText("Point Light");
+        ImGui::ColorEdit3("Color", &light->Color.x);
+        ImGui::SliderFloat("Intensity", &light->Intensity, 0.0f, 10.0f);
+        ImGui::SliderFloat("Radius", &light->Radius, 0.1f, 20.0f);
+    }
+
     ImGui::SeparatorText("Rendering");
     ImGui::Text("Mesh: %s", selected->GetMesh() ? "yes" : "none");
     ImGui::Text("Material: %s", selected->GetMaterial() ? "yes" : "none");

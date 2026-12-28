@@ -6,6 +6,9 @@
 #include <string>
 #include <vector>
 
+#include <imgui.h>
+#include <ImGuizmo.h>
+
 #include "Core/Camera.h"
 #include "Editor/ImGuiLayer.h"
 #include "Editor/Panels/DebugPanel.h"
@@ -16,7 +19,6 @@
 #include "Editor/Panels/RenderSettingsPanel.h"
 #include "Scene/DirectionalLight.h"
 #include "Scene/GameObject.h"
-#include "Scene/PointLight.h"
 
 struct GLFWwindow;
 
@@ -29,10 +31,14 @@ public:
 
     void BeginFrame();
     void Update(float deltaTime, bool canFlyCamera);
+    
     // Selects the clicked object, camera is the one the scene is rendered with
     void PickObject(const std::shared_ptr<GameObject>& sceneRoot, const Camera& camera);
     void Draw(const std::shared_ptr<GameObject>& sceneRoot, const ECS::EntityManager& entityManager,
-              DirectionalLight& sun, PointLight& pointLight, RenderSettings& renderSettings);
+              DirectionalLight& sun, RenderSettings& renderSettings,
+              const std::shared_ptr<Shader>& shader);
+    void DrawGizmo(const std::shared_ptr<GameObject>& sceneRoot, const Camera& camera) const;
+    
     void EndFrame();
 
     Camera& GetCamera() { return m_Camera; }
@@ -60,7 +66,11 @@ private:
     RenderSettingsPanel m_RenderSettingsPanel;
     ProfilerPanel m_ProfilerPanel;
 
-    void DrawMenuBar();
+    void DrawMenuBar(GameObject& sceneRoot, DirectionalLight& sun, const std::shared_ptr<Shader>& shader);
+    void DrawAddMenu(GameObject& sceneRoot, const std::shared_ptr<Shader>& shader);
+    void AddObject(GameObject& sceneRoot, const std::string& source, const std::string& name,
+                   const std::shared_ptr<Shader>& shader);
+    void DeleteSelected(GameObject& sceneRoot);
     void DrawShowEditorButton();
     void RegisterSettings();
 
@@ -82,4 +92,5 @@ private:
     bool m_IsCameraControlled = false;
     bool m_UseEditorCamera = false;
     bool m_IsPlaying = false;
+    ImGuizmo::OPERATION m_GizmoOperation = ImGuizmo::TRANSLATE;
 };

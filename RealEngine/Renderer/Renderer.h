@@ -31,7 +31,7 @@ public:
     Renderer& operator=(const Renderer&) = delete;
 
     void Render(const Camera& camera, const Window& window, const GameObject& sceneRoot,
-                ECS::EntityManager& entityManager, const DirectionalLight& sun, const PointLight& pointLight);
+                ECS::EntityManager& entityManager, const DirectionalLight& sun);
 
     std::shared_ptr<Shader> GetDefaultShader() const { return m_DefaultShader; }
     std::shared_ptr<Shader> GetInstancedShader() const { return m_InstancedShader; }
@@ -48,9 +48,9 @@ private:
     void CollectInstances(ECS::EntityManager& entityManager);
     void RenderShadowMap(const GameObject& sceneRoot, const glm::mat4& lightSpaceMatrix);
     void RenderScenePass(const Camera& camera, const Window& window, const GameObject& sceneRoot,
-                         const DirectionalLight& sun, const PointLight& pointLight,
+                         const DirectionalLight& sun,
                          const glm::vec3& lightDirection, const glm::mat4& lightSpaceMatrix);
-    void RenderGizmos(const PointLight& pointLight, const glm::mat4& viewProjection);
+    void RenderGizmos(const std::vector<PointLight>& lamps, const glm::mat4& viewProjection);
     void RenderBloom();
     void RenderPostProcess();
     void DrawFullscreenTriangle();

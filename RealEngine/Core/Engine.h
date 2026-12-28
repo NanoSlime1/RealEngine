@@ -9,7 +9,6 @@
 #include "Renderer/Renderer.h"
 #include "Scene/GameObject.h"
 #include "Scene/DirectionalLight.h"
-#include "Scene/PointLight.h"
 
 class Engine
 {
@@ -34,12 +33,10 @@ public:
     
     void SetGameCamera(Camera* camera) { m_GameCamera = camera; }
     
-    // No game camera means the editor camera is used
-    // Ends the main loop after this frame
     void Quit() { m_IsRunning = false; }
 
     bool IsEditorActive() const { return !m_GameCamera || !m_Editor.IsPlaying() || m_Editor.IsUsingEditorCamera(); }
-    // The camera the frame is rendered with
+    
     Camera& GetActiveCamera() { return IsEditorActive() ? m_Editor.GetCamera() : *m_GameCamera; }
 
 private:
@@ -59,7 +56,6 @@ private:
     std::shared_ptr<GameObject> m_SceneRoot;
 
     DirectionalLight m_Sun;
-    PointLight m_PointLight;
 
     ECS::EntityManager m_EntityManager;
 
