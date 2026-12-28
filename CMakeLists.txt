@@ -127,6 +127,9 @@ target_include_directories(Game PRIVATE
 
 target_link_libraries(Game PRIVATE RealEngine)
 
+# shortcut: an absolute path, a build moved to another PC has no map. Copy Scenes next to the exe when shipping
+target_compile_definitions(RealEngine PUBLIC SCENE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Scenes/scene.txt")
+
 add_custom_target(CopyContent ALL
         COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         ${CMAKE_CURRENT_SOURCE_DIR}/Content

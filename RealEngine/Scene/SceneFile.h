@@ -7,8 +7,8 @@ class GameObject;
 class Shader;
 struct DirectionalLight;
 
-// Next to imgui.ini, the build copies Content and would overwrite a file there
-inline const char* SceneFilePath = "scene.txt";
+// The map in the source folder, so Save changes the file git sees
+inline const char* SceneFilePath = SCENE_FILE;
 
 std::shared_ptr<GameObject> CreateSceneObject(const std::string& source, const std::shared_ptr<Shader>& shader);
 
