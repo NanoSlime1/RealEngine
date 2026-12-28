@@ -1,10 +1,11 @@
 # RealEngine
 
+
 A small game engine in C++20 and OpenGL 4.6, and a top-down survivors-style shooter built on top of it.
 
 I started it to learn how engines work under the hood: rendering, an ECS, an editor and the game loop, without the help of a big engine like Unreal.
 
-![Gameplay](Docs/gameplay.gif)
+https://github.com/user-attachments/assets/a2b6d560-5634-4e6b-a48b-f0448a932587
 
 ## Engine
 
@@ -25,7 +26,8 @@ I started it to learn how engines work under the hood: rendering, an ECS, an edi
 - Unit tests with a tiny test framework (`Tests/`)
 
 ![ECS panel](Docs/ecs.gif)
-<img width="1080" height="512" alt="image" src="https://github.com/user-attachments/assets/7b7f3bce-8de1-4d70-ba4c-8775f721f97a" />
+<img width="1080" height="512" alt="image" src="https://github.com/user-attachments/assets/4169f6e8-bdeb-4986-874c-ebaa46a6a060" />
+
 
 
 **Editor (Dear ImGui)**
@@ -34,7 +36,8 @@ I started it to learn how engines work under the hood: rendering, an ECS, an edi
 - Free fly camera (F8), hide the whole editor (F1)
 - The game can add its own panels to the editor
 
-![Editor](Docs/editor.gif)
+https://github.com/user-attachments/assets/16bcc48e-a3f9-48f2-9d4e-5a71d965ecc1
+
 
 ## Game
 
@@ -47,7 +50,8 @@ A top-down shooter where the crowd keeps growing.
 - Experience gems, level-ups with a choice of three upgrades, health and magnet pickups
 - HUD, game over and restart
 
-![Level up](Docs/levelup.gif)
+https://github.com/user-attachments/assets/0e463d86-280d-4205-955f-976a0e98f5b6
+
 
 ## Problems I ran into
 
