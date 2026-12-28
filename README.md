@@ -10,10 +10,10 @@ https://github.com/user-attachments/assets/a2b6d560-5634-4e6b-a48b-f0448a932587
 ## Engine
 
 **Rendering**
-- Forward renderer with a directional light, a point light and soft shadows (shadow map + PCF)
+- Forward renderer with a directional light, point lights and soft shadows (shadow map + PCF)
 - Normal and specular maps
 - Instanced rendering: all entities with the same mesh and material are drawn in one call, matrices go through an SSBO
-- Up to 16 extra point lights per frame without shadows (bullets light up the floor)
+- Up to 16 point lights per frame without shadows, shared by lamps and bullets
 - Model loading with Assimp and a binary model cache
 
 ![Lighting](Docs/lighting.gif)
@@ -32,9 +32,17 @@ https://github.com/user-attachments/assets/a2b6d560-5634-4e6b-a48b-f0448a932587
 
 **Editor (Dear ImGui)**
 - Dockable panels that can also be dragged out of the window
-- Hierarchy, Inspector, lights, and an ECS panel that shows archetypes, entity counts and memory
+- Hierarchy, Inspector, sun settings, and an ECS panel that shows archetypes, entity counts and memory
 - Free fly camera (F8), hide the whole editor (F1)
 - The game can add its own panels to the editor
+- Edit and Play modes: Stop restarts the game
+- Click an object to select it, the selection gets an outline
+- Move, rotate and scale the selected object with a gizmo (ImGuizmo)
+- Add spheres, planes, models and point lights from the Add menu, delete them with Delete
+- Save and load the scene
+
+![Gizmo on a selected object](Docs/editor_gizmo.png)
+![Adding a model from the Add menu](Docs/editor_add_menu.png)
 
 https://github.com/user-attachments/assets/16bcc48e-a3f9-48f2-9d4e-5a71d965ecc1
 
@@ -88,6 +96,9 @@ https://github.com/user-attachments/assets/0e463d86-280d-4205-955f-976a0e98f5b6
 | Mouse wheel | Zoom |
 | F1 | Show / hide the editor |
 | F8 | Free editor camera (hold right mouse button + WASD to fly) |
+| Left click (editor) | Select an object |
+| W / E / R (editor) | Gizmo: move, rotate, scale |
+| Delete (editor) | Delete the selected added object |
 | Esc | Quit |
 
 ## Building
@@ -99,7 +110,7 @@ cmake -S . -B build
 cmake --build build --config Release --target Game
 ```
 
-GLFW, GLM, stb, Assimp and Dear ImGui are downloaded by CMake on the first configure, so it takes a while. `Content/` is copied next to the executable on every build.
+GLFW, GLM, stb, Assimp, Dear ImGui and ImGuizmo are downloaded by CMake on the first configure, so it takes a while. `Content/` is copied next to the executable on every build.
 
 Run the tests:
 
@@ -125,4 +136,4 @@ Content/         shaders, models, textures
 
 - [Mini Characters](https://kenney.nl/assets/mini-characters) by Kenney (CC0)
 - Survival Guitar Backpack by Berk Gedik (CC BY 4.0)
-- [GLFW](https://www.glfw.org/), [GLM](https://github.com/g-truc/glm), [stb](https://github.com/nothings/stb), [Assimp](https://github.com/assimp/assimp), [Dear ImGui](https://github.com/ocornut/imgui), [glad](https://glad.dav1d.de/)
+- [GLFW](https://www.glfw.org/), [GLM](https://github.com/g-truc/glm), [stb](https://github.com/nothings/stb), [Assimp](https://github.com/assimp/assimp), [Dear ImGui](https://github.com/ocornut/imgui), [ImGuizmo](https://github.com/CedricGuillemet/ImGuizmo), [glad](https://glad.dav1d.de/)
